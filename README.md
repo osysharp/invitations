@@ -8,7 +8,7 @@ hold it in — fixed when the invitation is sent. Mailed, reminded, lapsing, rev
 ```osy
 // app.osy
 use Osysharp.Identity@0;
-use Osysharp.UserAccounts@2;
+use Osysharp.UserAccounts@3;
 use Osysharp.Organizations@0;
 use Osysharp.Invitations@2;
 ```

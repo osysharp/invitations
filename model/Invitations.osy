@@ -349,7 +349,7 @@ bool ProvesAddress(Invitation invitation, string address, string? proof) {
 /// Mail `asked`'s address the link that proves it — the run's.
 void MailAddressConfirmation(InvitationAddress asked) {
   var invitation = asked.Invitation;
-  var link = AccountsLink($"/invite/{InvitationKey.For(invitation)}/{asked.Token}/as/{AddressProof.For(asked)}");
+  var link = Accounts.Link($"/invite/{InvitationKey.For(invitation)}/{asked.Token}/as/{AddressProof.For(asked)}");
   if (!MayMailAnInvitation(asked.Email)) { return; }
   new InvitationMailed { Email = NormalisedEmail(asked.Email), At = DateTime.UtcNow };
   var mail = App.Setting<InvitationsSetup>().Mails.AddressConfirmation(invitation, asked.Email, link);

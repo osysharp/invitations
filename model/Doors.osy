@@ -209,7 +209,7 @@ string JoinWithLink(string token, string email, string name, string password, st
   if (!Security.CallbackIsOpen(token)) {
     return "This invitation link is not valid any more — it may have been used or withdrawn, or it expired. Ask for a new one.";
   }
-  var problem = PasswordProblem(password, address);
+  var problem = Accounts.PasswordProblem(password, address);
   if (problem != "") { return problem; }
   var answer = new JoinAnswer { Email = address, Name = name.Trim(), PasswordHash = Security.HashPassword(password), Proof = proof };
   try {
@@ -227,7 +227,7 @@ string TokenOf(string callbackUrl) { return callbackUrl.Substring(callbackUrl.La
 /// The address the invitee opens — the kit's page, holding the invitation's key (which shows the invited address) and
 /// the link's single-use token (which answers it).
 public string InvitationLink(Invitation invitation, string callbackUrl) {
-  return AccountsLink($"/invite/{InvitationKey.For(invitation)}/" + TokenOf(callbackUrl));
+  return Accounts.Link($"/invite/{InvitationKey.For(invitation)}/" + TokenOf(callbackUrl));
 }
 
 /// An invitation as the page a newcomer opens shows it — read from the link's key, so the address is never typed.
@@ -284,7 +284,7 @@ void MailInvitation(Invitation invitation, string callbackUrl, bool reminder) {
 /// What the invitation brings, in words — "Acme", "the team", for the mail and the page.
 public string InvitedInto(Invitation invitation) {
   if (invitation.Organization != null) { return invitation.Organization!.Name; }
-  return AccountsAppName();
+  return Accounts.AppName();
 }
 
 /// Who sent `invitation`, in words a person reads — their name, else their address (`PersonName`), else "someone at
@@ -314,7 +314,7 @@ public class InvitationMails {
 public component AddressConfirmationMail(Invitation invitation, string address, string link) {
   subject => $"Confirm your address to join {InvitedInto(invitation)}";
   render {
-    EmailLayout(AccountsAppName(), preview: $"Confirm {address} to join {InvitedInto(invitation)}.") {
+    EmailLayout(Osysharp.UserAccounts.Accounts.AppName(), preview: $"Confirm {address} to join {InvitedInto(invitation)}.") {
       EmailHeading($"Join {InvitedInto(invitation)} as {address}");
       EmailText($"{InviterName(invitation)} invited {invitation.Email} to join {InvitedInto(invitation)}, and asked for the account to be made for {address} instead. Open the link to confirm this address is yours and make the account.");
       EmailButton("Confirm and join", link);
@@ -327,7 +327,7 @@ public component AddressConfirmationMail(Invitation invitation, string address, 
 public component InvitationMail(Invitation invitation, string link, bool reminder, string postscript = "") {
   subject => reminder ? $"Reminder: you are invited to {InvitedInto(invitation)}" : $"You are invited to {InvitedInto(invitation)}";
   render {
-    EmailLayout(AccountsAppName(), preview: $"{InviterName(invitation)} invited you to {InvitedInto(invitation)}.") {
+    EmailLayout(Osysharp.UserAccounts.Accounts.AppName(), preview: $"{InviterName(invitation)} invited you to {InvitedInto(invitation)}.") {
       EmailHeading(reminder ? "Your invitation is still waiting" : $"Join {InvitedInto(invitation)}");
       EmailText($"{InviterName(invitation)} invited {invitation.Email} to join {InvitedInto(invitation)}.");
       if (invitation.Note != null) { EmailText($"“{invitation.Note}”"); }

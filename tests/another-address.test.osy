@@ -80,12 +80,15 @@ void with_the_option_another_address_joins_once_its_confirmation_is_opened() {
   Assert.Equal("nina.home@elsewhere.test", ProvenAddress(AddressProof.From(proof)));
   Assert.Equal("", JoinByInvitationAs(AddressProof.From(proof), tail, "Nina", "a-long-password-1"));
   runas (Sam) {
-    var made = User.Single(u => u.Email == "nina.home@elsewhere.test");
-    Assert.NotNull(made.EmailVerifiedAt);
+    Assert.True(User.Any(u => u.Email == "nina.home@elsewhere.test"));
     Assert.False(User.Any(u => u.Email == "nina@desk.test"));
     Assert.Equal(InvitationStatus.Accepted, Invitation.Single(i => i.Email == "nina@desk.test").Status);
   }
-  runas (NinaHome) { Assert.True(RoleGrant.Any(g => g.Member == NinaHome && g.Role == AppRole.Agent)); }
+  // The account reads its own address as proven: a colleague reads no account activity (Identity, PLATFORM-937).
+  runas (NinaHome) {
+    Assert.NotNull(User.Single(u => u.Email == "nina.home@elsewhere.test").EmailVerifiedAt);
+    Assert.True(RoleGrant.Any(g => g.Member == NinaHome && g.Role == AppRole.Agent));
+  }
 }
 
 [Test(AddressDesk)]
