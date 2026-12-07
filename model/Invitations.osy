@@ -353,7 +353,7 @@ void MailAddressConfirmation(InvitationAddress asked) {
   if (!MayMailAnInvitation(asked.Email)) { return; }
   new InvitationMailed { Email = NormalisedEmail(asked.Email), At = DateTime.UtcNow };
   var mail = App.Setting<InvitationsSetup>().Mails.AddressConfirmation(invitation, asked.Email, link);
-  SendRendered(asked.Email, mail, $"invitation-address-{asked.Id}");
+  OutgoingMail.SendRendered(asked.Email, mail, $"invitation-address-{asked.Id}");
 }
 
 /// Grant what the invitation was sent with — the app role, or the organisation and the role held in it. Nothing else.

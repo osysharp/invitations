@@ -278,7 +278,7 @@ void MailInvitation(Invitation invitation, string callbackUrl, bool reminder) {
   var mails = App.Setting<InvitationsSetup>().Mails;
   var link = InvitationLink(invitation, callbackUrl);
   var mail = reminder ? mails.Reminder(invitation, link) : mails.Invitation(invitation, link);
-  SendRendered(invitation.Email, mail, $"invitation-{invitation.Id}-{invitation.Sends}-{invitation.Reminders}");
+  OutgoingMail.SendRendered(invitation.Email, mail, $"invitation-{invitation.Id}-{invitation.Sends}-{invitation.Reminders}");
 }
 
 /// What the invitation brings, in words — "Acme", "the team", for the mail and the page.
