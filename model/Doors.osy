@@ -137,7 +137,7 @@ bool AlreadyHolds(Principal person, role? role, Organization? organization) {
   if (organization != null) {
     var org = organization!;
     if (!Membership.Any(m => m.Organization == org && m.Member == person && m.IsActive)) { return false; }
-    return role == null || HoldsIn(person, org, role.Value);
+    return role == null || MembershipRole.IsHeldBy(person, org, role.Value);
   }
   return role != null && RoleGrant.Any(g => g.Member == person && g.Role == role.Value);
 }

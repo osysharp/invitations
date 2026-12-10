@@ -370,8 +370,8 @@ void MailAddressConfirmation(InvitationAddress asked) {
 void GrantWhatWasSent(Invitation invitation, Principal who) {
   if (invitation.Organization != null) {
     var org = invitation.Organization!;
-    Join(org, who, MembershipSource.Invitation);
-    if (invitation.Role != null) { GrantIn(org, who, invitation.Role.Value); }
+    org.Admit(who, MembershipSource.Invitation);
+    if (invitation.Role != null) { org.Grant(who, invitation.Role.Value); }
   } else if (invitation.Role != null && !RoleGrant.Any(g => g.Member == who && g.Role == invitation.Role.Value)) {
     new RoleGrant { Member = who, Role = invitation.Role.Value };
     // The app is told in the acceptance's own write — an invited agent is put on the desk's queues as they arrive.

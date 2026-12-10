@@ -35,7 +35,7 @@ public class AdminsUseCodes : SecondFactorPolicy {
 entity Company : Organization {
   security {
     allow read, create, update when IsAdmin;
-    allow read when IsOrganizationMember where IsMemberOf(this);
+    allow read when Membership.IsOrganizationMember where IsMemberOf(this);
     allow read when user == Actor.Of<InvitationRun>();
   }
 }
@@ -62,7 +62,7 @@ public class DeskInvitationEvents : InvitationEvents {
     var invitationId = invitation.Id;
     if (invitation.Organization != null && sender != null
         && SeatAsAgent.Any(s => s.Invitation.Id == invitationId && s.AskedBy == sender)) {
-      GrantIn(invitation.Organization!, person, AppRole.Agent);
+      invitation.Organization!.Grant(person, AppRole.Agent);
     }
   }
 }
