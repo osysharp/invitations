@@ -32,7 +32,7 @@ principal Nina => User.Single(u => u.Email == "nina@desk.test");
 /// Sam invites `email` with `r`, and the mail goes out. Answers the link's token.
 string Invited(string email, AppRole r) {
   Invitation? sent = null;
-  runas (Sam) { sent = Invite(email, r); }
+  runas (Sam) { sent = Invitation.Invite(email, r); }
   Workflow.Settle(sent!);
   string token = "";
   runas (AuthBootstrap) { token = InvitationTokenFor(email); }
@@ -42,7 +42,7 @@ string Invited(string email, AppRole r) {
 [Test(Team)]
 void a_newcomer_makes_an_account_for_the_invited_address_through_the_link_and_holds_the_role() {
   var token = Invited("nina@desk.test", AppRole.Agent);
-  Assert.Equal("", JoinByInvitation(token, "Nina@Desk.test", "Nina Alvarez", "a-long-password-1"));
+  Assert.Equal("", Invitation.JoinByLink(token, "Nina@Desk.test", "Nina Alvarez", "a-long-password-1"));
   string ticket = "";
   runas (AuthBootstrap) { ticket = SignIn("nina@desk.test", "a-long-password-1").Ticket; }
   Assert.NotEqual("", ticket);
@@ -58,7 +58,7 @@ void a_newcomer_makes_an_account_for_the_invited_address_through_the_link_and_ho
 [Test(Team)]
 void the_link_makes_no_account_for_any_other_address() {
   var token = Invited("nina@desk.test", AppRole.Agent);
-  Assert.NotEqual("", JoinByInvitation(token, "mallory@desk.test", "Mallory", "a-long-password-1"));
+  Assert.NotEqual("", Invitation.JoinByLink(token, "mallory@desk.test", "Mallory", "a-long-password-1"));
   runas (Sam) {
     Assert.False(User.Any(u => u.Email == "mallory@desk.test"));
     Assert.Equal(InvitationStatus.Pending, Invitation.Single(i => i.Email == "nina@desk.test").Status);
@@ -70,27 +70,27 @@ void a_refused_answer_does_not_spend_the_link() {
   // The link answered with what its handler refuses — another address, twice — is still the link: the same one,
   // answered right, makes the account and accepts. A refusal is the answer not happening, not the link being used.
   var token = Invited("nina@desk.test", AppRole.Agent);
-  Assert.Contains("another address", JoinByInvitation(token, "mallory@desk.test", "Mallory", "a-long-password-1"));
-  Assert.Contains("another address", JoinByInvitation(token, "eve@desk.test", "Eve", "a-long-password-1"));
+  Assert.Contains("another address", Invitation.JoinByLink(token, "mallory@desk.test", "Mallory", "a-long-password-1"));
+  Assert.Contains("another address", Invitation.JoinByLink(token, "eve@desk.test", "Eve", "a-long-password-1"));
   runas (Sam) { Assert.Equal(InvitationStatus.Pending, Invitation.Single(i => i.Email == "nina@desk.test").Status); }
-  Assert.Equal("", JoinByInvitation(token, "nina@desk.test", "Nina", "a-long-password-1"));
+  Assert.Equal("", Invitation.JoinByLink(token, "nina@desk.test", "Nina", "a-long-password-1"));
   runas (Sam) { Assert.Equal(InvitationStatus.Accepted, Invitation.Single(i => i.Email == "nina@desk.test").Status); }
   // …and having been used, it is spent.
-  Assert.NotEqual("", JoinByInvitation(token, "nina@desk.test", "Nina again", "a-long-password-2"));
+  Assert.NotEqual("", Invitation.JoinByLink(token, "nina@desk.test", "Nina again", "a-long-password-2"));
 }
 
 [Test(Team)]
 void the_link_works_once() {
   var token = Invited("nina@desk.test", AppRole.Agent);
-  Assert.Equal("", JoinByInvitation(token, "nina@desk.test", "Nina", "a-long-password-1"));
-  Assert.NotEqual("", JoinByInvitation(token, "nina@desk.test", "Nina again", "a-long-password-2"));
+  Assert.Equal("", Invitation.JoinByLink(token, "nina@desk.test", "Nina", "a-long-password-1"));
+  Assert.NotEqual("", Invitation.JoinByLink(token, "nina@desk.test", "Nina again", "a-long-password-2"));
 }
 
 [Test(Team)]
 void holding_the_mailbox_never_accepts_for_an_account_that_exists() {
   // Ada has an account. The link — what whoever reads her mail holds — does not accept for it: she signs in.
   var token = Invited("ada@desk.test", AppRole.Agent);
-  var said = JoinByInvitation(token, "ada@desk.test", "Ada", "a-long-password-9");
+  var said = Invitation.JoinByLink(token, "ada@desk.test", "Ada", "a-long-password-9");
   Assert.Contains("already has an account", said);
   runas (Ada) { Assert.False(RoleGrant.Any(g => g.Member == Ada && g.Role == AppRole.Agent)); }
   runas (AuthBootstrap) {
@@ -103,9 +103,9 @@ void holding_the_mailbox_never_accepts_for_an_account_that_exists() {
 void an_existing_account_accepts_signed_in_with_its_address_proven() {
   Invited("ada@desk.test", AppRole.Agent);
   runas (Ada) {
-    var mine = MyInvitations();
+    var mine = Invitation.Mine();
     Assert.Equal(1, mine.Count);
-    AcceptInvitation(mine[0]);
+    mine[0].Accept();
   }
   runas (Ada) { Assert.True(RoleGrant.Any(g => g.Member == Ada && g.Role == AppRole.Agent)); }
   runas (Sam) {
@@ -119,10 +119,10 @@ void an_existing_account_accepts_signed_in_with_its_address_proven() {
 void an_account_whose_address_was_never_proven_cannot_accept_it() {
   // Tom's account claims tom@desk.test, but nobody proved it — it could be a stranger who signed up first.
   Invited("tom@desk.test", AppRole.Agent);
-  runas (Tom) { Assert.Equal(0, MyInvitations().Count); }
+  runas (Tom) { Assert.Equal(0, Invitation.Mine().Count); }
   Invitation? inv = null;
   runas (Sam) { inv = Invitation.Single(i => i.Email == "tom@desk.test"); }
-  runas (Tom) { Assert.Throws(() => AcceptInvitation(inv!)); }
+  runas (Tom) { Assert.Throws(() => inv!.Accept()); }
   runas (Tom) { Assert.False(RoleGrant.Any(g => g.Member == Tom && g.Role == AppRole.Agent)); }
 }
 
@@ -132,8 +132,8 @@ void nobody_accepts_an_invitation_sent_to_somebody_else() {
   Invitation? inv = null;
   runas (Sam) { inv = Invitation.Single(i => i.Email == "ada@desk.test"); }
   runas (Lin) {
-    Assert.Equal(0, MyInvitations().Count);
-    Assert.Throws(() => AcceptInvitation(inv!));
+    Assert.Equal(0, Invitation.Mine().Count);
+    Assert.Throws(() => inv!.Accept());
   }
   runas (Lin) { Assert.False(RoleGrant.Any(g => g.Member == Lin && g.Role == AppRole.Admin)); }
 }
@@ -143,7 +143,7 @@ void a_newcomer_invited_to_a_role_that_needs_two_step_sign_in_gets_no_ticket_bef
   // Admins must use two-step sign-in here. The account is made by the link — and signing in with it is the ordinary
   // sign-in: setting the second factor up comes before any ticket.
   var token = Invited("nina@desk.test", AppRole.Admin);
-  Assert.Equal("", JoinByInvitation(token, "nina@desk.test", "Nina", "a-long-password-1"));
+  Assert.Equal("", Invitation.JoinByLink(token, "nina@desk.test", "Nina", "a-long-password-1"));
   runas (AuthBootstrap) {
     var step = SignIn("nina@desk.test", "a-long-password-1");
     Assert.Equal("", step.Ticket);
@@ -155,9 +155,9 @@ void a_newcomer_invited_to_a_role_that_needs_two_step_sign_in_gets_no_ticket_bef
 void an_invitation_into_a_company_makes_a_membership_with_the_role_held_there() {
   Company? acme = null;
   Invitation? sent = null;
-  runas (Sam) { acme = Company.Single(c => c.Name == "Acme"); sent = Invite("ada@desk.test", AppRole.CustomerAdmin, organization: acme); }
+  runas (Sam) { acme = Company.Single(c => c.Name == "Acme"); sent = Invitation.Invite("ada@desk.test", AppRole.CustomerAdmin, organization: acme); }
   Workflow.Settle(sent!);
-  runas (Ada) { AcceptInvitation(MyInvitations()[0]); }
+  runas (Ada) { Invitation.Mine()[0].Accept(); }
   runas (Ada) {
     var m = Membership.Single(x => x.Member == Ada);
     Assert.Equal("Acme", m.Organization.Name);
@@ -173,10 +173,10 @@ void a_link_that_admits_nobody_is_refused_before_the_password_is_looked_at() {
   // The door is open to anybody, so what it does for a link that admits nobody must be nothing: the link is asked
   // first, and the password — its rules, and the hash it costs — only for a link that is still open.
   var token = Invited("nina@desk.test", AppRole.Agent);
-  Assert.Contains("not valid", JoinByInvitation("a-link-nobody-was-sent", "nina@desk.test", "Nina", "short"));
+  Assert.Contains("not valid", Invitation.JoinByLink("a-link-nobody-was-sent", "nina@desk.test", "Nina", "short"));
   // The open link, with the same password: now the password is what is refused.
-  Assert.Contains("at least", JoinByInvitation(token, "nina@desk.test", "Nina", "short"));
-  Assert.Equal("", JoinByInvitation(token, "nina@desk.test", "Nina", "a-long-password-1"));
+  Assert.Contains("at least", Invitation.JoinByLink(token, "nina@desk.test", "Nina", "short"));
+  Assert.Equal("", Invitation.JoinByLink(token, "nina@desk.test", "Nina", "a-long-password-1"));
   // Spent, it admits nobody again — and is refused before the password is.
-  Assert.Contains("not valid", JoinByInvitation(token, "nina@desk.test", "Nina", "short"));
+  Assert.Contains("not valid", Invitation.JoinByLink(token, "nina@desk.test", "Nina", "short"));
 }

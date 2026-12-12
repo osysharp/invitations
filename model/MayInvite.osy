@@ -1,0 +1,8 @@
+namespace Osysharp.Invitations;
+
+/// Who invites people into the app, and revokes and resends invitations. Only the app knows, so the app DEFINES it (a
+/// missing definition is a compile error naming it):
+///   `policy MayInvite => RoleGrant.Any(g => g.Member == user && g.Role == AppRole.Admin);`
+/// More — an organisation's own admin inviting into that organisation — is an ordinary grant on `Invitation`:
+///   `partial entity Invitation { security { allow create where Organization != null && HoldsRoleIn(Organization, AppRole.CompanyAdmin); } }`
+policy MayInvite;

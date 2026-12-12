@@ -1,0 +1,35 @@
+namespace Osysharp.Invitations;
+
+using Osysharp.Identity;
+
+/// One mail an invitation sent to an address — its first send, a resend, a reminder, or the confirmation mailed to another
+/// address a newcomer asked to join with. What `MayMailTo` counts; written by the runs alone, read by nobody else.
+public entity InvitationMailed {
+  /// The address, normalised (`NormalisedEmail`) — one budget per inbox, however an invitation spelt it.
+  [Required, MaxLength(255)] string Email;
+  DateTime At;
+
+  security {
+    allow read, create when user == Actor.Of<InvitationRun>();
+  }
+
+  /// May another invitation mail go to `address`? Not past five in the last hour or twenty in the last day — counted over
+  /// EVERY invitation to it, whoever sent them and however each was made (`Invitation.Invite`, a row written directly, a resend, a
+  /// reminder, a confirmation of another address), and however the address is spelt: it is counted normalised
+  /// (`NormalisedEmail`), since a row written straight in keeps whatever case its writer gave it. Past it, the run mails
+  /// nothing; the invitation itself stays as it is.
+  ///
+  /// SECURITY-INVARIANT(invitations-mail-to-an-address-is-rate-limited): an address is mailed at most five invitation mails
+  /// an hour and twenty a day, from all invitations together — checked by the runs at every send, so inviting, revoking
+  /// and inviting again, or writing invitations straight in, fills nobody's inbox. Guarded by tests/lifecycle.test.osy
+  /// `an_address_is_mailed_five_invitations_an_hour_and_twenty_a_day_however_they_are_sent`.
+  internal static bool MayMailTo(string to) {
+    var address = NormalisedEmail(to);
+    var now = DateTime.UtcNow;
+    var anHourAgo = now - TimeSpan.FromHours(1);
+    var aDayAgo = now - TimeSpan.FromDays(1);
+    if (InvitationMailed.Count(m => m.Email == address && m.At > anHourAgo) >= 5) { return false; }
+    if (InvitationMailed.Count(m => m.Email == address && m.At > aDayAgo) >= 20) { return false; }
+    return true;
+  }
+}

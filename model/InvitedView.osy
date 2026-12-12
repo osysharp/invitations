@@ -1,0 +1,18 @@
+namespace Osysharp.Invitations;
+
+/// An invitation as the page a newcomer opens shows it — read from the link's key, so the address is never typed.
+public class InvitedView {
+  /// The invited address.
+  public string Email = "";
+  /// Whether it can still be answered.
+  public bool Open = false;
+  /// Whether the newcomer may join with another address (`Invitation.AnotherAddressAllowed`).
+  public bool AnotherAddressAllowed = false;
+
+  /// What the link's `key` invites — for the page a newcomer opens.
+  [AllowAnonymous]
+  public static InvitedView Read(InvitationKey key) {
+    var i = key.Row;
+    return new InvitedView { Email = i.Email, Open = i.Status == InvitationStatus.Pending, AnotherAddressAllowed = i.AnotherAddressAllowed };
+  }
+}

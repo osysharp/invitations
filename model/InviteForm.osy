@@ -1,0 +1,64 @@
+namespace Osysharp.Invitations;
+
+using Osysharp.Identity;
+using Osysharp.Organizations;
+using Osysharp.Ui;
+
+/// Send an invitation — an address, one of the roles the app offers (`app.Roles`), and an optional line. With `into`, to
+/// that organisation, the role held there. `onSent` hears each one sent; `canSend` is the app's own answer to "may this
+/// person invite?" (`canSend: MayInvite`) — the send is refused by the kit's rules either way. `offer`, when given, keeps
+/// only the roles of those labels: the app's own answer to "which roles may this person give?" (an organisation's people
+/// lead is offered no Admin); the kit's rules refuse the others either way.
+[Composable]
+public component InviteForm(Organization? into = null, Action onSent = null, bool canSend = true, List<string>? offer = null) {
+  string email = "";
+  string note = "";
+  bool anotherAddress = false;
+  RoleOption? chosen = null;
+  string problem = "";
+  string sent = "";
+  List<RoleOption> roles = [];
+  // Only the roles that may be held where this invitation leads — inside `into`, or across the app.
+  on mount { roles = OfferedRoles(into == null ? RoleScope.App : RoleScope.Organization).Where(c => offer == null || offer.Contains(c.Label)).ToList(); }
+
+  action Choose(RoleOption c) { chosen = c; }
+  action Send() {
+    problem = "";
+    sent = "";
+    try {
+      Invitation.Invite(email, role: chosen == null ? null : chosen.Role, organization: into, note: note, anotherAddress: anotherAddress);
+      sent = $"Invitation sent to {email.Trim().ToLower()}.";
+      email = "";
+      note = "";
+      anotherAddress = false;
+      if (onSent != null) { onSent(); }
+    }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+
+  render {
+    Stack(gap: 3) {
+      Field("Email", value: email, type: "email", placeholder: "name@company.com", onEnter: Send);
+      if (roles.Count > 0) {
+        Stack(gap: 1) {
+          Text("Role", fontSize: FontSize.Caption, fontWeight: FontWeight.Medium);
+          Row(gap: 2, wrap: Wrapping.Wrap, role: UiRole.Group, label: "Role") {
+            foreach (var c in roles) {
+              Button(c.Label, onPress: () => Choose(c), size: Size.Sm, tone: chosen != null && chosen.Label == c.Label ? Tone.Primary : Tone.Ghost);
+            }
+          }
+          if (chosen != null && chosen.Description != "") { Text(chosen.Description, fontSize: FontSize.Caption, color: Colors.TextMuted); }
+        }
+      }
+      Field("A note (optional)", value: note, placeholder: "Quoted in the invitation mail");
+      Stack(gap: 1) {
+        Switch("They may join with another address", value: anotherAddress);
+        Text("Off: only the address above can make the account. On: they may choose another, which is confirmed by a mail to it first.",
+             fontSize: FontSize.Caption, color: Colors.TextMuted);
+      }
+      if (problem != "") { Alert(problem, tone: Tone.Danger); }
+      if (sent != "") { Alert(sent, tone: Tone.Success); }
+      Button("Send invitation", onPress: Send, tone: Tone.Primary, disabled: !canSend);
+    }
+  }
+}

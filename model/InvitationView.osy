@@ -1,0 +1,31 @@
+namespace Osysharp.Invitations;
+
+using Osysharp.Identity;
+
+/// An invitation as a page shows it.
+public class InvitationView {
+  public Guid Id;
+  public string Email = "";
+  /// What it brings you into — the organisation's name, or the app's.
+  public string Into = "";
+  public string From = "";
+  /// The role it grants, by the name the app gives it — "" for none.
+  public string RoleName = "";
+  public DateTime? ExpiresAt;
+  public int Sends = 0;
+
+  private static InvitationView Describe(Invitation i) {
+    return new InvitationView {
+      Id = i.Id, Email = i.Email, Into = i.InvitedInto(), From = i.InviterName(),
+      RoleName = i.Role == null ? "" : RoleLabel(i.Role.Value), ExpiresAt = i.ExpiresAt, Sends = i.Sends,
+    };
+  }
+
+  /// The waiting invitations the signed-in person may accept — to their own, PROVEN, address — as a page shows them.
+  [AllowAnonymous]
+  public static List<InvitationView> Mine() {
+    List<InvitationView> all = [];
+    foreach (var i in Invitation.Mine()) { all.Add(Describe(i)); }
+    return all;
+  }
+}

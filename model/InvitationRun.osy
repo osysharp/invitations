@@ -1,0 +1,21 @@
+namespace Osysharp.Invitations;
+
+using Osysharp.Identity;
+using Osysharp.UserAccounts;
+using Osysharp.Organizations;
+using Osysharp.Mail;
+
+/// Who an invitation's run writes as. It does what its inviter may not do directly — mails the invited address, makes
+/// the newcomer's account, gives the role (or the organisation and the role there) the invitation was sent with — and
+/// holds exactly that: the four questions below, which the kits it is built on ask, answered for it alone.
+[Actor]
+public class InvitationRun {
+  internal static User Principal => new User { Email = "invitation-run@actors.osyrin.invalid", DisplayName = "Invitations" };
+}
+
+policy SendsAppMail += user == Actor.Of<InvitationRun>();
+// An account is a `Principal` (Osysharp.Identity) and a `User` (Osysharp.UserAccounts): each kit asks.
+policy Osysharp.Identity.MakesAccounts += user == Actor.Of<InvitationRun>();
+policy Osysharp.UserAccounts.MakesAccounts += user == Actor.Of<InvitationRun>();
+policy GrantsRoles += user == Actor.Of<InvitationRun>();
+policy ManagesMemberships += user == Actor.Of<InvitationRun>();

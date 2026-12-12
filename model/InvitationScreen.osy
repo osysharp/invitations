@@ -1,0 +1,8 @@
+namespace Osysharp.Invitations;
+
+using Osysharp.UserAccounts;
+
+[Composable]
+internal component InvitationScreen(InvitationKey invitationKey, string token) {
+  render { AccountsFrame("You are invited", sub: "Answer it with the address it was sent to.") { InvitationAnswer(invitationKey, token); } }
+}

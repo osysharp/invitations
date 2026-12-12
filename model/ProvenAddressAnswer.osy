@@ -1,0 +1,38 @@
+namespace Osysharp.Invitations;
+
+using Osysharp.UserAccounts;
+using Osysharp.Ui;
+
+/// What a newcomer sees from the confirmation link mailed to another address: that address, proven, and the account to
+/// make for it.
+[Composable]
+internal component ProvenAddressAnswer(AddressProof proof, string token) {
+  string address = "";
+  string name = "";
+  string password = "";
+  string problem = "";
+  bool joined = false;
+  on mount { address = InvitationAddress.ProvenEmail(proof); }
+  action Join() {
+    problem = InvitationAddress.JoinByLink(proof, token, name, password);
+    if (problem == "") { joined = true; }
+  }
+  render {
+    Stack(gap: 3) {
+      if (joined) {
+        Alert("Your account is ready. Sign in — and you are in.", tone: Tone.Success);
+        SignInForm(email: address, password: password);
+      } else {
+        Text("Your address is confirmed. Make your account for it.", color: Colors.TextMuted);
+        Stack(gap: 0, role: UiRole.Group, label: "Confirmed address") {
+          Text("Email", fontSize: FontSize.Caption, fontWeight: FontWeight.Medium);
+          Text(address, fontWeight: FontWeight.Semibold);
+        }
+        Field("Your name", value: name, placeholder: "How colleagues see you");
+        Field("Password", value: password, type: "password", onEnter: Join, hint: "At least ten characters.");
+        if (problem != "") { Alert(problem, tone: Tone.Danger); }
+        Button("Join", onPress: Join, tone: Tone.Primary, size: Size.Lg);
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+namespace Osysharp.Invitations;
+
+// ⚠ Appended, never inserted: an enum is stored by position.
+/// Where an invitation stands — moved by its run alone.
+public enum InvitationStatus {
+  /// Sent, waiting for an answer.
+  [Label("Waiting")] Pending,
+  [Label("Accepted")] Accepted,
+  [Label("Revoked")] Revoked,
+  /// Its time ran out unanswered.
+  [Label("Expired")] Expired,
+}

@@ -1,0 +1,16 @@
+namespace Osysharp.Invitations;
+
+/// The mail an invitation sends, one method per kind. Derive, override, and name it in `app.Invitations`
+/// (`Mails = new MyMails()`) to write your own.
+public class InvitationMails {
+  /// The invitation, with the link that answers it.
+  public virtual RenderedEmail Invitation(Invitation invitation, string link) { return InvitationMail(invitation, link, false, Postscript(invitation)); }
+  /// A reminder to an invitee who has not answered yet.
+  public virtual RenderedEmail Reminder(Invitation invitation, string link) { return InvitationMail(invitation, link, true, Postscript(invitation)); }
+  /// A paragraph the invitation and its reminder carry under the button — a welcome, where to ask for help, a link to the
+  /// app's community — or "" for none (the default). A line break in it is kept. Override it to add one line without
+  /// rewriting the mail.
+  public virtual string Postscript(Invitation invitation) { return ""; }
+  /// The confirmation mailed to another address a newcomer asked to join with — the link that proves it.
+  public virtual RenderedEmail AddressConfirmation(Invitation invitation, string address, string link) { return AddressConfirmationMail(invitation, address, link); }
+}

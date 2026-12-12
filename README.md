@@ -10,7 +10,7 @@ hold it in — fixed when the invitation is sent. Mailed, reminded, lapsing, rev
 use Osysharp.Identity@0;
 use Osysharp.UserAccounts@3;
 use Osysharp.Organizations@1;
-use Osysharp.Invitations@2;
+use Osysharp.Invitations@3;
 ```
 
 ```osy
@@ -42,18 +42,18 @@ InvitationList(canChange: MayInvite);
 
 `/invite/{token}` — the page the mail links to — is the kit's.
 
-From code: `Invite("ada@acme.com", AppRole.Agent)`, `Invite(email, AppRole.CompanyAdmin, organization: acme)`,
-`RevokeInvitation(inv)`, `ResendInvitation(inv)`.
+From code: `Invitation.Invite("ada@acme.com", AppRole.Agent)`, `Invitation.Invite(email, AppRole.CompanyAdmin, organization: acme)`,
+`inv.Revoke()`, `inv.Resend()`.
 
-Sending again is held back so nobody runs up the invitee's inbox: `ResendInvitation` refuses within a minute of the
+Sending again is held back so nobody runs up the invitee's inbox: `Invitation.Resend` refuses within a minute of the
 last send, and an invitation is sent **five times at most** — the first send and four more (the run's reminders are not
 counted). Past that, revoke it and invite afresh.
 
 An **address** is mailed at most **five invitation mails an hour and twenty a day**, counted over every invitation to it —
-whoever sent them, however each was made (`Invite`, a row written straight in, a resend, a reminder, the confirmation
+whoever sent them, however each was made (`Invitation.Invite`, a row written straight in, a resend, a reminder, the confirmation
 of another address). The runs check it as they send, so inviting, revoking and inviting again fills nobody's inbox. Past
 it nothing is mailed: the invitation stays open (an invitee who is signed in with that address proven still sees it in the
-app), and `ResendInvitation` refuses until the address has room again.
+app), and `Invitation.Resend` refuses until the address has room again.
 
 ## Who answers it
 
@@ -64,7 +64,7 @@ app), and `ResendInvitation` refuses until the address has room again.
   proven, since the mail was opened. Signing in is then the ordinary sign-in: an app that requires two-step sign-in of
   the role sets it up before any ticket.
 - The page **shows** the invited address, read from the link — it is never typed. When the inviter ticked "They may
-  join with another address" (`Invite(…, anotherAddress: true)`, off by default), the newcomer may choose another one:
+  join with another address" (`Invitation.Invite(…, anotherAddress: true)`, off by default), the newcomer may choose another one:
   a confirmation link is mailed to it, and only that link makes the account.
 - **Somebody who has an account** signs in — every step, the second factor included — and accepts in the app. Only an
   account whose address is the invited one, **and proven**, may: an account a stranger made with somebody else's address
@@ -96,7 +96,7 @@ nobody changes once it is sent (`Email`, `Role`, `Organization`, `SentBy`) and r
 `invitation.SentBy`, asked again of that person as they stand now. Never decide from a field somebody else may still
 edit, such as `Note`. Throw to refuse the acceptance; the person reads why.
 
-`Invite(…, saveNow: false)` leaves the invitation unsaved, so an app can save rows that travel with it in the same commit:
+`Invitation.Invite(…, saveNow: false)` leaves the invitation unsaved, so an app can save rows that travel with it in the same commit:
 nothing is mailed until that commit, and a refused commit leaves no invitation.
 
 To add one paragraph under the button without rewriting the mail, override only `Postscript`:
@@ -130,7 +130,7 @@ using Osysharp.Workflow;
 [Test(Team)]
 void a_newcomer_makes_an_account_for_the_invited_address_through_the_link_and_holds_the_role() {
   var token = Invited("nina@desk.test", AppRole.Agent);
-  Assert.Equal("", JoinByInvitation(token, "Nina@Desk.test", "Nina Alvarez", "a-long-password-1"));
+  Assert.Equal("", Invitation.JoinByLink(token, "Nina@Desk.test", "Nina Alvarez", "a-long-password-1"));
   string ticket = "";
   runas (AuthBootstrap) { ticket = SignIn("nina@desk.test", "a-long-password-1").Ticket; }
   Assert.NotEqual("", ticket);
@@ -171,7 +171,7 @@ using Osysharp.Workflow;
 [Test(AddressDesk)]
 void the_links_key_shows_the_invited_address_to_a_newcomer() {
   var tail = InvitedWith("nina@desk.test", false);
-  var shown = InvitationByKey(InvitationKey.From(KeyOf(tail)));
+  var shown = InvitedView.Read(InvitationKey.From(KeyOf(tail)));
   Assert.Equal("nina@desk.test", shown.Email);
   Assert.True(shown.Open);
   Assert.False(shown.AnotherAddressAllowed);

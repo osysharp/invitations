@@ -1,0 +1,19 @@
+namespace Osysharp.Invitations;
+
+using Osysharp.UserAccounts;
+using Osysharp.EmailTemplates;
+
+[Email]
+internal component InvitationMail(Invitation invitation, string link, bool reminder, string postscript = "") {
+  subject => reminder ? $"Reminder: you are invited to {invitation.InvitedInto()}" : $"You are invited to {invitation.InvitedInto()}";
+  render {
+    EmailLayout(Osysharp.UserAccounts.Accounts.AppName(), preview: $"{invitation.InviterName()} invited you to {invitation.InvitedInto()}.") {
+      EmailHeading(reminder ? "Your invitation is still waiting" : $"Join {invitation.InvitedInto()}");
+      EmailText($"{invitation.InviterName()} invited {invitation.Email} to join {invitation.InvitedInto()}.");
+      if (invitation.Note != null) { EmailText($"“{invitation.Note}”"); }
+      EmailButton("Accept the invitation", link);
+      if (postscript != "") { EmailText(postscript); }
+      EmailNote("The link works once, and only for this address. If you already have an account, sign in and accept it there. If you did not expect this, ignore it — nothing happens until you answer.");
+    }
+  }
+}

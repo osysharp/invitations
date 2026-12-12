@@ -1,0 +1,27 @@
+namespace Osysharp.Invitations;
+
+using Osysharp.UserAccounts;
+
+// What an app calls: send, revoke and resend an invitation; and the two doors an invitee answers through.
+
+/// How the app invites — `app.Invitations = new InvitationsSetup { … }`. Every member has a working default.
+[AppSetting("Invitations")]
+public class InvitationsSetup {
+  /// How long an invitation stays open from when it was last sent. An organisation's security policy may set it for
+  /// every app it runs.
+  [OrgPolicy(OrgPolicyMode.Lock, Name = "How long an invitation stays open")] public TimeSpan ValidFor = TimeSpan.FromDays(7);
+  /// When an invitee who has not answered is reminded, and how often after that (zero: once).
+  public TimeSpan RemindAfter = TimeSpan.FromDays(3);
+  public TimeSpan RemindEvery = TimeSpan.FromDays(2);
+  /// The mail it sends — derive and override to write your own.
+  public InvitationMails Mails = new InvitationMails();
+  /// What kind of account a newcomer's invitation makes — derive and override when the invitation says more than the
+  /// address does (`InvitationAccounts`).
+  public InvitationAccounts Accounts = new InvitationAccounts();
+  /// What else the app refuses an invitation for, beyond the kit's own checks — derive and override
+  /// (`InvitationRules`). By default nothing more is refused.
+  public InvitationRules Rules = new InvitationRules();
+  /// What the app does when an invitation is accepted, beyond what it gives — derive and override (`InvitationEvents`).
+  /// By default nothing.
+  public InvitationEvents Events = new InvitationEvents();
+}

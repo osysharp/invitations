@@ -1,0 +1,4 @@
+namespace Osysharp.Invitations;
+
+/// The link mailed to another address: holding it proves the address received it.
+public grant AddressProof for InvitationAddress { Expires = TimeSpan.FromDays(7); }

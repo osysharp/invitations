@@ -1,0 +1,9 @@
+namespace Osysharp.Invitations;
+
+using Osysharp.UserAccounts;
+
+/// The page the confirmation of another address links to.
+[Route("/invite/{invitationKey}/{token}/as/{proof}")] [Title("You are invited")] [AllowAnonymous] [Render(CSR)]
+public component InvitationAsPage(InvitationKey invitationKey, string token, AddressProof proof) {
+  render { AccountsFrame("You are invited", sub: "Join with the address you confirmed.") { ProvenAddressAnswer(proof, token); } }
+}

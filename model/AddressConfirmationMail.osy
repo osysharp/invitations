@@ -1,0 +1,17 @@
+namespace Osysharp.Invitations;
+
+using Osysharp.UserAccounts;
+using Osysharp.EmailTemplates;
+
+[Email]
+internal component AddressConfirmationMail(Invitation invitation, string address, string link) {
+  subject => $"Confirm your address to join {invitation.InvitedInto()}";
+  render {
+    EmailLayout(Osysharp.UserAccounts.Accounts.AppName(), preview: $"Confirm {address} to join {invitation.InvitedInto()}.") {
+      EmailHeading($"Join {invitation.InvitedInto()} as {address}");
+      EmailText($"{invitation.InviterName()} invited {invitation.Email} to join {invitation.InvitedInto()}, and asked for the account to be made for {address} instead. Open the link to confirm this address is yours and make the account.");
+      EmailButton("Confirm and join", link);
+      EmailNote("If you did not ask for this, ignore it — nothing is made until the link is opened.");
+    }
+  }
+}

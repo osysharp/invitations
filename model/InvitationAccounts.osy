@@ -1,0 +1,21 @@
+namespace Osysharp.Invitations;
+
+using Osysharp.UserAccounts;
+
+/// What kind of account a newcomer makes by accepting. By default the app's own sign-up kind (`AccountsSetup.Kinds`);
+/// an app whose invitation says more than the address does derives and overrides — somebody invited as an agent from a
+/// contractor's domain is still an agent:
+///
+///     public class DeskInvitations : InvitationAccounts {
+///       public override User New(Invitation invitation, string email, string name) {
+///         if (invitation.Role != null) { return new Agent { Email = email }; }
+///         return base.New(invitation, email, name);
+///       }
+///     }
+///
+/// `email` is the invited address (normalised); the kit then sets everything sign-in rests on.
+public class InvitationAccounts {
+  public virtual User New(Invitation invitation, string email, string name) {
+    return App.Setting<AccountsSetup>().Kinds.New(email, name);
+  }
+}

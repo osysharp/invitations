@@ -1,0 +1,6 @@
+namespace Osysharp.Invitations;
+
+/// The key the mailed link carries beside its single-use token: it reads the invitation it was made for, so the page can
+/// show the invited address (and whether another may be used) to a newcomer who is not signed in. It reads, and nothing
+/// more — accepting still takes the token.
+public grant InvitationKey for Invitation { Expires = TimeSpan.FromDays(400); }

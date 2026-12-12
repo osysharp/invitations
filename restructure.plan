@@ -1,0 +1,262 @@
+# restructure.plan — Osysharp.Invitations
+# Written by `osy restructure --plan`. It changes no source: review it in a diff, then choose
+#   a home: add `pin <Name> -> <Type>` under "pins";
+#   a name: edit the third column of its line in the rename list;
+#   a class or an actor stays a type where it is: add `keep <Name>` under "pins";
+#   a narrower member: add `private <Name>` or `internal <Name>` under "pins" (the tool never narrows by itself).
+# Run `osy restructure --plan` again: it keeps your lines and checks each one.
+# `osy restructure --apply` moves exactly the rows below, and refuses a plan the code no longer gives.
+#
+# folder: the whole package
+# 56 declarations: 30 given a home (10 as instance members, 2 beside their type), 0 tied, 0 with no home, 26 stay.
+# names: 20 renamed, 0 need a name, 8 keep theirs.
+
+## dependents — 6 projects use the package: read for what they name, rewritten by --apply, checked and tested with it
+../../Apps/harbour           app
+../../admin                  app
+../../demo/settings-area     app
+../../demo/wf-signup-invite  app
+../user-management           package
+../user-management/tests     app
+
+## docs — 4 pages read, 24 osy samples: rewritten by --apply through the same map; a part of a sample that does not parse is left as it is
+../../Docs/reference/security/invitations-kit.md
+../../Docs/reference/security/people-kit.md
+../../Docs/reference/security/roles-held-in.md
+README.md
+# left untouched, does not parse as Osy#: ../../Docs/reference/security/invitations-kit.md:35
+# left untouched, does not parse as Osy#: ../../Docs/reference/security/invitations-kit.md:56
+# left untouched, does not parse as Osy#: ../../Docs/reference/security/people-kit.md:49
+# left untouched, does not parse as Osy#: ../../Docs/reference/security/people-kit.md:261
+# left untouched, does not parse as Osy#: ../../Docs/reference/security/people-kit.md:293
+# left untouched, does not parse as Osy#: ../../Docs/reference/security/people-kit.md:408
+# left untouched, does not parse as Osy#: ../../Docs/reference/security/roles-held-in.md:102
+# left untouched, does not parse as Osy#: README.md:9
+
+## prose that may name a moved declaration — bare words, not rewritten: read each, and rewrite the ones that mean it
+# ../../Apps/harbour/locales/ar.Osysharp.Accounts.osy:1068: Invite
+# ../../Apps/harbour/locales/ar.Osysharp.Invitations.osy:107: InvitedInto
+# ../../Apps/harbour/locales/ar.Osysharp.Invitations.osy:111: InvitedInto
+# ../../Apps/harbour/locales/ar.Osysharp.Invitations.osy:114: InvitedInto
+# ../../Apps/harbour/locales/ar.Osysharp.Invitations.osy:117: InvitedInto
+# ../../Apps/harbour/locales/ar.Osysharp.Invitations.osy:130: InvitedInto
+# ../../Apps/harbour/locales/ar.Osysharp.Invitations.osy:148: Invite
+# ../../Apps/harbour/locales/ar.Osysharp.Invitations.osy:149: Invite
+# ../../Apps/harbour/locales/ar.Osysharp.Invitations.osy:176: JoinByInvitation
+# ../../Apps/harbour/locales/ar.Osysharp.Invitations.osy:177: JoinByInvitation
+# ../../Apps/harbour/locales/ar.Osysharp.Invitations.osy:178: JoinByInvitation
+# ../../Apps/harbour/locales/ar.Osysharp.Invitations.osy:181: JoinByInvitation
+# ../../Apps/harbour/locales/ar.Osysharp.Invitations.osy:182: JoinByInvitation
+# ../../Apps/harbour/locales/ar.Osysharp.Invitations.osy:184: JoinByInvitation
+# ../../Apps/harbour/locales/ar.Osysharp.Invitations.osy:185: JoinByInvitation
+# ../../Apps/harbour/locales/ar.Osysharp.Invitations.osy:188: NewInvitedAccount
+# ../../Apps/harbour/locales/ar.Osysharp.Invitations.osy:189: NewInvitedAccount
+# ../../Apps/harbour/locales/ar.Osysharp.Invitations.osy:215: ResendInvitation
+# ../../Apps/harbour/locales/ar.Osysharp.Invitations.osy:216: ResendInvitation
+# ../../Apps/harbour/locales/ar.Osysharp.Invitations.osy:220: RevokeInvitation
+# ../../Apps/harbour/locales/ar.Osysharp.Invitations.osy:221: RevokeInvitation
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:521: InvitedInto
+# ../../Apps/harbour/locales/sv.Osysharp.Accounts.osy:1068: Invite
+# ../../Apps/harbour/locales/sv.Osysharp.Invitations.osy:107: InvitedInto
+# ../../Apps/harbour/locales/sv.Osysharp.Invitations.osy:111: InvitedInto
+# ../../Apps/harbour/locales/sv.Osysharp.Invitations.osy:114: InvitedInto
+# ../../Apps/harbour/locales/sv.Osysharp.Invitations.osy:117: InvitedInto
+# ../../Apps/harbour/locales/sv.Osysharp.Invitations.osy:130: InvitedInto
+# ../../Apps/harbour/locales/sv.Osysharp.Invitations.osy:148: Invite
+# ../../Apps/harbour/locales/sv.Osysharp.Invitations.osy:149: Invite
+# ../../Apps/harbour/locales/sv.Osysharp.Invitations.osy:176: JoinByInvitation
+# ../../Apps/harbour/locales/sv.Osysharp.Invitations.osy:177: JoinByInvitation
+# ../../Apps/harbour/locales/sv.Osysharp.Invitations.osy:178: JoinByInvitation
+# ../../Apps/harbour/locales/sv.Osysharp.Invitations.osy:181: JoinByInvitation
+# ../../Apps/harbour/locales/sv.Osysharp.Invitations.osy:182: JoinByInvitation
+# ../../Apps/harbour/locales/sv.Osysharp.Invitations.osy:184: JoinByInvitation
+# ../../Apps/harbour/locales/sv.Osysharp.Invitations.osy:185: JoinByInvitation
+# ../../Apps/harbour/locales/sv.Osysharp.Invitations.osy:188: NewInvitedAccount
+# ../../Apps/harbour/locales/sv.Osysharp.Invitations.osy:189: NewInvitedAccount
+# ../../Apps/harbour/locales/sv.Osysharp.Invitations.osy:215: ResendInvitation
+# ../../Apps/harbour/locales/sv.Osysharp.Invitations.osy:216: ResendInvitation
+# ../../Apps/harbour/locales/sv.Osysharp.Invitations.osy:220: RevokeInvitation
+# ../../Apps/harbour/locales/sv.Osysharp.Invitations.osy:221: RevokeInvitation
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:521: InvitedInto
+# ../../Docs/reference/security/invitations-kit.md:12: AcceptInvitation
+# ../../Docs/reference/security/invitations-kit.md:12: Invite
+# ../../Docs/reference/security/invitations-kit.md:12: JoinByInvitation
+# ../../Docs/reference/security/invitations-kit.md:12: ResendInvitation
+# ../../Docs/reference/security/invitations-kit.md:12: RevokeInvitation
+# ../../Docs/reference/security/people-kit.md:131: Invite
+# ../../admin/model/cloud/beta-invites.osy:7: Invite
+# ../../admin/model/pages/beta-signups.osy:373: Invite
+# ../../admin/model/pages/org-invite-form.osy:12: Invite
+# ../../admin/model/pages/org-users.osy:209: Invite
+# ../../admin/tests/community.test.osy:61: Invite
+# model/Doors.osy:96: Invite
+
+## homes — name, kind, home, as; why; how many references name it
+AcceptInvitation         function  -> Invitation          instance (invitation) # first parameter · 27 references in 6 files
+AcceptInvitationById     function  -> Invitation          static              # names it most · 2 references in 2 files
+AlreadyHolds             function  -> Invitation          static              # its users · 1 reference in 1 file
+AskToJoinAs              function  -> InvitationAddress   static              # names it most · 4 references in 2 files
+GrantWhatWasSent         function  -> Invitation          static              # first parameter · 1 reference in 1 file
+InvitationByKey          function  -> InvitedView         static              # pinned · 3 references in 2 files
+InvitationLink           function  -> Invitation          instance (invitation) # first parameter · 1 reference in 1 file
+Invite                   function  -> Invitation          static              # returns its type · 59 references in 18 files
+InvitedInto              function  -> Invitation          instance (invitation) # first parameter · 13 references in 3 files
+InviterName              function  -> Invitation          instance (invitation) # first parameter · 4 references in 2 files
+JoinByInvitation         function  -> Invitation          static              # pinned · 32 references in 10 files
+JoinByInvitationAs       function  -> InvitationAddress   static              # pinned · 2 references in 2 files
+JoinWithLink             function  -> Invitation          static              # pinned · 2 references in 1 file
+MailAddressConfirmation  function  -> InvitationAddress   instance (asked)    # first parameter · 1 reference in 1 file
+MailInvitation           function  -> Invitation          instance (invitation) # first parameter · 2 references in 1 file
+MayMailAnInvitation      function  -> InvitationMailed    static              # names it most · 3 references in 2 files
+MyInvitationViews        function  -> InvitationView      static              # pinned · 4 references in 2 files
+MyInvitations            function  -> Invitation          static              # returns its type · 27 references in 6 files
+NewInvitedAccount        function  -> Invitation          instance (invitation) # first parameter · 1 reference in 1 file
+ProvenAddress            function  -> InvitationAddress   static              # pinned · 2 references in 2 files
+ProvesAddress            function  -> Invitation          instance (invitation) # first parameter · 1 reference in 1 file
+ResendInvitation         function  -> Invitation          instance (invitation) # first parameter · 9 references in 3 files
+ResendInvitationById     function  -> Invitation          static              # names it most · 1 reference in 1 file
+RevokeInvitation         function  -> Invitation          instance (invitation) # first parameter · 12 references in 5 files
+RevokeInvitationById     function  -> Invitation          static              # names it most · 1 reference in 1 file
+TokenOf                  function  -> Invitation          static              # pinned · 3 references in 1 file
+ViewOf                   function  -> InvitationView      static              # pinned · 2 references in 1 file
+WaitingInvitations       function  -> InvitationView      static              # pinned · no references
+
+## beside — a workflow stays its own type, in its tracked entity's file
+InvitationAddressFlow    workflow  -> InvitationAddress   # it tracks InvitationAddress; a workflow stays its own type
+InvitationFlow           workflow  -> Invitation          # it tracks Invitation; a workflow stays its own type
+
+## files — each goes to a file of its own, named after it, beside the one it leaves (the layout: a file is about one thing)
+InvitationsSetup         class     -> model/InvitationsSetup.osy   # from model/Doors.osy
+InvitationEvents         class     -> model/InvitationEvents.osy   # from model/Doors.osy
+InvitationRules          class     -> model/InvitationRules.osy    # from model/Doors.osy
+InvitationAccounts       class     -> model/InvitationAccounts.osy # from model/Doors.osy
+InvitedView              class     -> model/InvitedView.osy        # from model/Doors.osy
+InvitationMails          class     -> model/InvitationMails.osy    # from model/Doors.osy
+AddressConfirmationMail  component -> model/AddressConfirmationMail.osy # from model/Doors.osy
+InvitationMail           component -> model/InvitationMail.osy     # from model/Doors.osy
+InvitationView           class     -> model/InvitationView.osy     # from model/InvitationScreens.osy
+InvitationAnswer         component -> model/InvitationAnswer.osy   # from model/InvitationScreens.osy
+InvitationScreen         component -> model/InvitationScreen.osy   # from model/InvitationScreens.osy
+InvitationPage           component -> model/InvitationPage.osy     # from model/InvitationScreens.osy
+ProvenAddressAnswer      component -> model/ProvenAddressAnswer.osy # from model/InvitationScreens.osy
+InvitationAsPage         component -> model/InvitationAsPage.osy   # from model/InvitationScreens.osy
+InviteForm               component -> model/InviteForm.osy         # from model/InvitationScreens.osy
+InvitationList           component -> model/InvitationList.osy     # from model/InvitationScreens.osy
+MayInvite                policy    -> model/MayInvite.osy          # from model/Invitations.osy
+InvitationStatus         enum      -> model/InvitationStatus.osy   # from model/Invitations.osy
+Invitation               entity    -> model/Invitation.osy         # from model/Invitations.osy
+InvitationMailed         entity    -> model/InvitationMailed.osy   # from model/Invitations.osy
+JoinAnswer               class     -> model/JoinAnswer.osy         # from model/Invitations.osy
+InvitationKey            class     -> model/InvitationKey.osy      # from model/Invitations.osy
+InvitationAddressState   enum      -> model/InvitationAddressState.osy # from model/Invitations.osy
+InvitationAddress        entity    -> model/InvitationAddress.osy  # from model/Invitations.osy
+AddressProof             class     -> model/AddressProof.osy       # from model/Invitations.osy
+InvitationRun            actor     -> model/InvitationRun.osy      # from model/Invitations.osy
+InvitationAddressFlow    workflow  -> model/InvitationAddress.osy  # from model/Invitations.osy
+InvitationFlow           workflow  -> model/Invitation.osy         # from model/Invitations.osy
+
+## stays
+AddressConfirmationMail  component # a type of its own
+AddressProof             class     # kept a type of its own: your `keep` line
+Invitation               entity    # a type of its own
+InvitationAccounts       class     # a class with behaviour stays its own type
+InvitationAddress        entity    # a type of its own
+InvitationAddressState   enum      # an enum keeps its name and place (it may type a stored field)
+InvitationAnswer         component # a type of its own
+InvitationAsPage         component # a type of its own
+InvitationEvents         class     # a class with behaviour stays its own type
+InvitationKey            class     # kept a type of its own: your `keep` line
+InvitationList           component # a type of its own
+InvitationMail           component # a type of its own
+InvitationMailed         entity    # a type of its own
+InvitationMails          class     # a class with behaviour stays its own type
+InvitationPage           component # a type of its own
+InvitationRules          class     # a class with behaviour stays its own type
+InvitationRun            actor     # kept a type of its own: your `keep` line
+InvitationScreen         component # a type of its own
+InvitationStatus         enum      # an enum keeps its name and place (it may type a stored field)
+InvitationView           class     # a class the plan gives members stays its own type
+InvitationsSetup         class     # its full name is a stored key — `Osysharp.Invitations.InvitationsSetup.<Field>` keys the organization's policy rules and their exceptions — and no migration line renames one
+InviteForm               component # a type of its own
+InvitedView              class     # a class the plan gives members stays its own type
+JoinAnswer               class     # kept a type of its own: your `keep` line
+MayInvite                policy    # a virtual or supplied policy is answered by its top-level name; it stays (design §2.3)
+ProvenAddressAnswer      component # a type of its own
+
+## ties — nothing is guessed: each stays where it is until you pin it
+
+## no home — nothing ties it to one of the folder's types; it stays
+
+## could be instance — its first parameter is its home, but it is published by name, a saga undo calls it, it has overloads, a caller passes null or it is [JudgedFor] a parameter, so it stays static
+GrantWhatWasSent         # it has overloads
+
+## could be private — every reference is inside its home; the tool never narrows, a reviewer may (`private <Name>` under "pins")
+AlreadyHolds
+GrantWhatWasSent
+InvitationLink
+MailAddressConfirmation
+MailInvitation
+NewInvitedAccount
+ProvesAddress
+ViewOf
+
+## internal components — public, and drawn only by the package's own components: --apply writes `internal component` (a public component is the package's surface; draw it from an app, or name it in the package's docs, to keep it public)
+InvitationAnswer         # drawn only by InvitationScreen
+InvitationScreen         # drawn only by InvitationPage
+ProvenAddressAnswer      # drawn only by InvitationAsPage
+
+## pins
+pin InvitationByKey -> InvitedView
+pin JoinByInvitation -> Invitation
+pin JoinByInvitationAs -> InvitationAddress
+pin JoinWithLink -> Invitation
+pin MyInvitationViews -> InvitationView
+pin ProvenAddress -> InvitationAddress
+pin TokenOf -> Invitation
+pin ViewOf -> InvitationView
+pin WaitingInvitations -> InvitationView
+keep AddressProof
+keep InvitationKey
+keep InvitationRun
+keep JoinAnswer
+private AlreadyHolds
+internal GrantWhatWasSent
+private InvitationLink
+internal JoinWithLink
+internal MailAddressConfirmation
+internal MailInvitation
+internal MayMailAnInvitation
+internal NewInvitedAccount
+internal ProvesAddress
+internal TokenOf
+private ViewOf
+
+## rename list — old name, the tool's proposal, the name it gets. Edit the third column to choose another.
+AcceptInvitation         invitation.AcceptInvitation           invitation.Accept                     # needs a name: one word (candidate `Accept`); yours
+AcceptInvitationById     Invitation.AcceptById                 Invitation.AcceptById
+AlreadyHolds             Invitation.AlreadyHolds               Invitation.AlreadyHolds
+AskToJoinAs              InvitationAddress.AskToJoinAs         InvitationAddress.AskToJoinAs
+GrantWhatWasSent         Invitation.GrantWhatWasSent           Invitation.GrantWhatWasSent
+InvitationByKey          InvitedView.InvitationByKey           InvitedView.Read                      # yours
+InvitationLink           invitation.InvitationLink             invitation.Link                       # needs a name: one word (candidate `Link`); yours
+Invite                   Invitation.Invite                     Invitation.Invite
+InvitedInto              invitation.InvitedInto                invitation.InvitedInto
+InviterName              invitation.InviterName                invitation.InviterName
+JoinByInvitation         Invitation.JoinBy                     Invitation.JoinByLink                 # yours
+JoinByInvitationAs       InvitationAddress.JoinByInvitationAs  InvitationAddress.JoinByLink          # yours
+JoinWithLink             Invitation.JoinWithLink               Invitation.RedeemLink                 # yours
+MailAddressConfirmation  asked.MailAddressConfirmation         asked.MailConfirmation                # yours
+MailInvitation           invitation.MailInvitation             invitation.Mail                       # needs a name: one word (candidate `Mail`); yours
+MayMailAnInvitation      InvitationMailed.MayMailAnInvitation  InvitationMailed.MayMailTo            # yours
+MyInvitationViews        InvitationView.MyInvitationViews      InvitationView.Mine                   # needs a name: one word (candidate `My`); yours
+MyInvitations            Invitation.MyInvitations              Invitation.Mine                       # needs a name: one word (candidate `My`); yours
+NewInvitedAccount        invitation.NewInvitedAccount          invitation.NewAccount                 # yours
+ProvenAddress            InvitationAddress.ProvenAddress       InvitationAddress.ProvenEmail         # yours
+ProvesAddress            invitation.ProvesAddress              invitation.ProvesAddress
+ResendInvitation         invitation.ResendInvitation           invitation.Resend                     # needs a name: one word (candidate `Resend`); yours
+ResendInvitationById     Invitation.ResendById                 Invitation.ResendById
+RevokeInvitation         invitation.RevokeInvitation           invitation.Revoke                     # needs a name: one word (candidate `Revoke`); yours
+RevokeInvitationById     Invitation.RevokeById                 Invitation.RevokeById
+TokenOf                  Invitation.TokenOf                    Invitation.TokenOf
+ViewOf                   InvitationView.ViewOf                 InvitationView.Describe               # needs a name: a lone preposition (`Of`); yours
+WaitingInvitations       InvitationView.WaitingInvitations     InvitationView.Waiting                # yours

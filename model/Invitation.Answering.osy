@@ -1,0 +1,114 @@
+namespace Osysharp.Invitations;
+
+using Osysharp.Identity;
+using Osysharp.Organizations;
+using Osysharp.UserAccounts;
+
+// Answering an invitation: the two doors (signed in, or a newcomer over the mailed link) and what accepting gives.
+partial entity Invitation {
+  /// Accept an invitation as the signed-in person — the door for somebody who already has an account. They are signed in
+  /// (so every step of their sign-in, the second factor included, is behind them), and the event admits only the invited
+  /// address, proven.
+  public void Accept() {
+    InvitationFlow.RaiseAccept(this, null, null, null, null);
+    UnitOfWork.Commit();
+  }
+
+  /// Accept the invitation `id` as the signed-in person (`Invitation.Accept`). Answers what it brought them into.
+  [AllowAnonymous]
+  public static string AcceptById(Guid id) {
+    var i = Invitation.Single(x => x.Id == id);
+    var into = i.InvitedInto();
+    i.Accept();
+    return into;
+  }
+
+  /// The newcomer's door: make an account for the invited address from the mailed link's `token`, and accept. `email`
+  /// must be the invited address — the link is for it and nobody else (the page reads it from the link's key,
+  /// `InvitedView.Read`, and never asks for it). Answers "" when the account is made (the page then signs in, as any
+  /// sign-in: a code, or setting two-step sign-in up, when the app asks for it), or the sentence to show. `token` may be
+  /// the link's whole tail (`key/token`).
+  ///
+  /// ⚑ ANONYMOUS ON PURPOSE: the person has no account yet. What admits them is the link — single-use, stored only as a
+  ///   hash, alive only while the invitation waits — and what it can do is make ONE account, for the invited address.
+  [AllowAnonymous]
+  public static string JoinByLink(string token, string email, string name, string password) {
+    return RedeemLink(token, email, name, password, "");
+  }
+
+  internal static string RedeemLink(string token, string email, string name, string password, string proof) {
+    var address = NormalisedEmail(email);
+    if (!LooksLikeEmail(address)) { return "That does not look like an email address."; }
+    // SECURITY-INVARIANT(invitations-join-asks-the-link-before-the-password): anybody may call this door, so a link that
+    // admits nobody — made up, spent, withdrawn or lapsed — is refused before the password's rules are asked or its hash
+    // is spent. Guarded by tests/accept.test.osy `a_link_that_admits_nobody_is_refused_before_the_password_is_looked_at`.
+    if (!Security.CallbackIsOpen(token)) {
+      return "This invitation link is not valid any more — it may have been used or withdrawn, or it expired. Ask for a new one.";
+    }
+    var problem = Accounts.PasswordProblem(password, address);
+    if (problem != "") { return problem; }
+    var answer = new JoinAnswer { Email = address, Name = name.Trim(), PasswordHash = Security.HashPassword(password), Proof = proof };
+    try {
+      Workflow.Redeem(TokenOf(token.Trim()), JsonSerializer.Serialize(answer));
+      return "";
+    }
+    catch (ValidationException e) { return e.Message; }
+    catch (NotFoundException e) { return "This invitation link is not valid, or it has already been used."; }
+    catch (ConflictException e) { return "This invitation is no longer open — it may have been withdrawn, or it expired."; }
+  }
+
+  /// The token in a callback address — what the mailed link carries.
+  internal static string TokenOf(string callbackUrl) { return callbackUrl.Substring(callbackUrl.LastIndexOf("/") + 1); }
+
+  /// The account a newcomer makes by accepting — the app's own kind (`AccountsSetup.Kinds`), for `address` (the invited
+  /// one, or another the invitation allows and a confirmation mail proved), with that address proven (the mail it came by
+  /// was opened) and the password they chose.
+  internal User NewAccount(string address, string name, string passwordHash) {
+    var shown = name.Trim();
+    var account = App.Setting<InvitationsSetup>().Accounts.New(this, address, shown);
+    if (account.Email != address) {
+      throw new ValidationException("The app's InvitationAccounts.New made an account for another address — it must use the one it was given.");
+    }
+    var now = DateTime.UtcNow;
+    account.PasswordHash = passwordHash;
+    account.PasswordChangedAt = now;
+    account.EmailVerifiedAt = now;
+    account.DisplayName = shown != "" ? shown : address.Substring(0, address.IndexOf("@"));
+    return account;
+  }
+
+  /// Does `proof` — the text of an `AddressProof` — prove `address` for this invitation, which allows another address? A
+  /// proof is the link mailed to that address for this invitation; anything else proves nothing.
+  internal bool ProvesAddress(string address, string? proof) {
+    if (!this.AnotherAddressAllowed || proof == null || proof == "") { return false; }
+    try {
+      var p = AddressProof.From(proof);
+      return p.Row.Invitation.Id == this.Id && p.Row.Email == address;
+    }
+    catch (Exception e) { return false; }
+  }
+
+  /// Grant what the invitation was sent with — the app role, or the organisation and the role held in it. Nothing else.
+  ///
+  /// SECURITY-INVARIANT(an-invitations-grant-is-its-inviters): the app's rules on the grant are asked about the person who
+  /// SENT the invitation — whom the platform recorded as making it (`SentBy`), never a value the code wrote —, as they stand
+  /// when it is accepted — the invitee did not choose the role, and a newcomer is
+  /// nobody yet. So "only an Owner makes an Owner" holds on an invitation exactly as on a direct grant: an Owner's
+  /// invitation gives it, an Admin's does not, and neither does one whose sender has lost that standing since.
+  /// Guarded by tests/inviter-rules.test.osy. The app's `InvitationEvents.Accepted` is called LAST, inside this call, so what
+  /// it acts for the sender too: a row it makes is made for them, and `Security.AskedById` reads them
+  /// (`the_accepted_event_acts_for_the_sender`).
+  [JudgedFor(invitation.SentBy)]
+  internal static void GrantWhatWasSent(Invitation invitation, Principal who) {
+    if (invitation.Organization != null) {
+      var org = invitation.Organization!;
+      org.Admit(who, MembershipSource.Invitation);
+      if (invitation.Role != null) { org.Grant(who, invitation.Role.Value); }
+    } else if (invitation.Role != null && !RoleGrant.Any(g => g.Member == who && g.Role == invitation.Role.Value)) {
+      new RoleGrant { Member = who, Role = invitation.Role.Value };
+      // The app is told in the acceptance's own write — an invited agent is put on the desk's queues as they arrive.
+      App.Setting<RolesSetup>().Events.Granted(who, invitation.Role.Value);
+    }
+    App.Setting<InvitationsSetup>().Events.Accepted(invitation, who);
+  }
+}

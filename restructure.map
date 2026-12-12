@@ -1,0 +1,29 @@
+# restructure.map — written by `osy restructure --apply`: old key -> new key, one line per moved declaration.
+# Read by the deploy and by repository checks that key by name. Keep it until the deployed move has passed them.
+Osysharp.Invitations.AcceptInvitation -> Osysharp.Invitations.Invitation.Accept
+Osysharp.Invitations.AcceptInvitationById -> Osysharp.Invitations.Invitation.AcceptById
+Osysharp.Invitations.AlreadyHolds -> Osysharp.Invitations.Invitation.AlreadyHolds
+Osysharp.Invitations.AskToJoinAs -> Osysharp.Invitations.InvitationAddress.AskToJoinAs
+Osysharp.Invitations.GrantWhatWasSent -> Osysharp.Invitations.Invitation.GrantWhatWasSent
+Osysharp.Invitations.InvitationByKey -> Osysharp.Invitations.InvitedView.Read
+Osysharp.Invitations.InvitationLink -> Osysharp.Invitations.Invitation.Link
+Osysharp.Invitations.Invite -> Osysharp.Invitations.Invitation.Invite
+Osysharp.Invitations.InvitedInto -> Osysharp.Invitations.Invitation.InvitedInto
+Osysharp.Invitations.InviterName -> Osysharp.Invitations.Invitation.InviterName
+Osysharp.Invitations.JoinByInvitation -> Osysharp.Invitations.Invitation.JoinByLink
+Osysharp.Invitations.JoinByInvitationAs -> Osysharp.Invitations.InvitationAddress.JoinByLink
+Osysharp.Invitations.JoinWithLink -> Osysharp.Invitations.Invitation.RedeemLink
+Osysharp.Invitations.MailAddressConfirmation -> Osysharp.Invitations.InvitationAddress.MailConfirmation
+Osysharp.Invitations.MailInvitation -> Osysharp.Invitations.Invitation.Mail
+Osysharp.Invitations.MayMailAnInvitation -> Osysharp.Invitations.InvitationMailed.MayMailTo
+Osysharp.Invitations.MyInvitationViews -> Osysharp.Invitations.InvitationView.Mine
+Osysharp.Invitations.MyInvitations -> Osysharp.Invitations.Invitation.Mine
+Osysharp.Invitations.NewInvitedAccount -> Osysharp.Invitations.Invitation.NewAccount
+Osysharp.Invitations.ProvenAddress -> Osysharp.Invitations.InvitationAddress.ProvenEmail
+Osysharp.Invitations.ProvesAddress -> Osysharp.Invitations.Invitation.ProvesAddress
+Osysharp.Invitations.ResendInvitation -> Osysharp.Invitations.Invitation.Resend
+Osysharp.Invitations.ResendInvitationById -> Osysharp.Invitations.Invitation.ResendById
+Osysharp.Invitations.RevokeInvitation -> Osysharp.Invitations.Invitation.Revoke
+Osysharp.Invitations.RevokeInvitationById -> Osysharp.Invitations.Invitation.RevokeById
+Osysharp.Invitations.TokenOf -> Osysharp.Invitations.Invitation.TokenOf
+Osysharp.Invitations.ViewOf -> Osysharp.Invitations.InvitationView.Describe

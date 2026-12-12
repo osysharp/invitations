@@ -1,0 +1,62 @@
+namespace Osysharp.Invitations;
+
+using Osysharp.Identity;
+using Osysharp.Organizations;
+using Osysharp.Ui;
+
+// ⚑ NO POLICY IS NAMED IN HERE, nor in `InviteForm`. Who may invite is the app's `MayInvite`, which the kit cannot read in
+//   its own code (it is the app's definition, bound when the app compiles) — so the app gates the PAGE these sit on, and
+//   passes `canChange:` (`canSend:`) from its own policy. The rows and the functions are gated by the kit's rules either
+//   way: a control offered to somebody who may not use it is refused, with the reason. Every colour, face and size is a
+//   theme token.
+
+/// The invitations still waiting — app-wide, or into `into` — with when each lapses, and resend and revoke (offered when
+/// `canChange`, the app's own answer: `canChange: MayInvite`). Kept current as invitations are sent, answered or lapse.
+[Composable]
+public component InvitationList(Organization? into = null, bool canChange = true) {
+  live var waiting = Invitation.Where(i => i.Status == InvitationStatus.Pending && i.Organization == into)
+    .Include(i => i.InvitedBy).OrderByDescending(i => i.SentAt).ToList();
+  List<RoleOption> roles = [];
+  string problem = "";
+  on mount { roles = OfferedRoles(); }
+
+  /// Who sent it, as `Invitation.InviterName` says it — computed here, on the client, from the row the list already holds.
+  string SenderOf(Invitation i) {
+    return PersonName(i.InvitedBy) != "" ? PersonName(i.InvitedBy) : (into != null ? "someone at " + into!.Name : "someone");
+  }
+
+  /// A role's name for people, from the roles the app offers — "" for none.
+  string NameOf(Invitation i) {
+    if (i.Role == null) { return ""; }
+    foreach (var r in roles) { if (r.Role != null && r.Role.Value == i.Role.Value) { return r.Label; } }
+    return "";
+  }
+
+  action Again(Invitation i) { problem = ""; try { i.Resend(); } catch (Exception ex) { problem = ex.Message; } }
+  action Withdraw(Invitation i) { problem = ""; try { i.Revoke(); } catch (Exception ex) { problem = ex.Message; } }
+
+  // While the invitations are read: one line's place, where "No invitations waiting." — a claim about them — would be.
+  skeleton {
+    Stack(gap: 0) { Box(py: 2) { Skeleton(shape: SkeletonShape.HalfLine); } }
+  }
+  render {
+    Stack(gap: 0, role: (waiting.Count == 0) ? UiRole.Group : UiRole.List, label: "Waiting invitations") {
+      if (waiting.Count == 0) { Text("No invitations waiting.", color: Colors.TextMuted, py: 2); }
+      foreach (var i in waiting) {
+        Row(gap: 3, align: Align.Center, py: 2, borderBW: 1, border: Colors.Border, role: UiRole.ListItem, label: i.Email) {
+          Stack(gap: 0, grow: 1, minW: "0") {
+            Text(i.Email, fontWeight: FontWeight.Medium);
+            Text((NameOf(i) != "" ? NameOf(i) + " · " : "") + $"invited by {SenderOf(i)}"
+                 + (i.ExpiresAt != null ? $" · lapses {i.ExpiresAt.Value.ToString("d MMM")}" : ""),
+                 fontSize: FontSize.Caption, color: Colors.TextMuted);
+          }
+          if (canChange) {
+            Button("Resend", onPress: () => Again(i), size: Size.Sm, tone: Tone.Ghost);
+            Button("Revoke", onPress: () => Withdraw(i), size: Size.Sm, tone: Tone.Danger);
+          }
+        }
+      }
+      if (problem != "") { Alert(problem, tone: Tone.Danger); }
+    }
+  }
+}

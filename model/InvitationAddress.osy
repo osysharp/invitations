@@ -1,0 +1,83 @@
+namespace Osysharp.Invitations;
+
+using Osysharp.Identity;
+using Osysharp.Mail;
+using Osysharp.UserAccounts;
+
+/// Another address a newcomer asked to join with, for an invitation that allows one (`AnotherAddressAllowed`). Its run
+/// mails the address a confirmation link carrying an `AddressProof`; only that link makes an account for it.
+public entity InvitationAddress {
+  [CreatedAt] DateTime? CreatedAt;
+  [Required] Invitation Invitation;
+  /// The other address — normalised.
+  /// The address, normalised (`NormalisedEmail`) — one budget per inbox, however an invitation spelt it.
+  [Required, MaxLength(255)] string Email;
+  /// The invitation's single-use token the newcomer holds — carried on into the confirmation link, which needs it to
+  /// accept. The holder of the invitation's key already has it.
+  [Required, MaxLength(200)] string Token;
+  InvitationAddressState State;
+
+  security {
+    allow read, create by InvitationKey where Invitation == InvitationKey.Row;
+    allow read by AddressProof;
+    deny update Invitation, Email, Token;
+  }
+
+  /// The newcomer's door for ANOTHER address, from the confirmation link mailed to it (`AskToJoinAs`): the account is made
+  /// for the address `proof` was mailed to, and nothing else.
+  [AllowAnonymous]
+  public static string JoinByLink(AddressProof proof, string token, string name, string password) {
+    return Osysharp.Invitations.Invitation.RedeemLink(token, proof.Row.Email, name, password, $"{proof}");
+  }
+
+  /// The address a confirmation link was mailed to — proven by holding it. A door of the kit's own page (`ProvenAddressAnswer`
+  /// reads it as it opens): its caller is checked by the `AddressProof` it holds, which the binder refuses when it is not one.
+  [Server]
+  [AllowAnonymous]
+  public static string ProvenEmail(AddressProof proof) { return proof.Row.Email; }
+
+  /// Ask to join with another address than the invited one, for an invitation that allows it: a confirmation link is
+  /// mailed to `email`, and only that link makes the account (`JoinByLink`). Answers "" when the mail is on its
+  /// way, or the sentence to show.
+  [AllowAnonymous]
+  public static string AskToJoinAs(InvitationKey key, string token, string email) {
+    var invitation = key.Row;
+    if (!invitation.AnotherAddressAllowed) { return "This invitation is for " + invitation.Email + " — it can make an account only for that address."; }
+    if (invitation.Status != InvitationStatus.Pending) { return "This invitation is no longer open — it may have been withdrawn, or it expired."; }
+    var address = NormalisedEmail(email);
+    if (!LooksLikeEmail(address)) { return "That does not look like an email address."; }
+    if (address == invitation.Email) { return "That is the address you were invited at — join with it as it is."; }
+    if (InvitationAddress.Count(a => a.Invitation == invitation) >= 3) {
+      return "Confirmation has been asked for three addresses already — use one of those mails, or ask for a new invitation.";
+    }
+    new InvitationAddress { Invitation = invitation, Email = address, Token = Osysharp.Invitations.Invitation.TokenOf(token.Trim()) };
+    UnitOfWork.Commit();
+    return "";
+  }
+
+  /// Mail this address the link that proves it — the run's.
+  internal void MailConfirmation() {
+    var invitation = this.Invitation;
+    var link = Accounts.Link($"/invite/{InvitationKey.For(invitation)}/{this.Token}/as/{AddressProof.For(this)}");
+    if (!InvitationMailed.MayMailTo(this.Email)) { return; }
+    new InvitationMailed { Email = NormalisedEmail(this.Email), At = DateTime.UtcNow };
+    var mail = App.Setting<InvitationsSetup>().Mails.AddressConfirmation(invitation, this.Email, link);
+    OutgoingMail.SendRendered(this.Email, mail, $"invitation-address-{this.Id}");
+  }
+}
+
+workflow InvitationAddressFlow {
+  Tracks    = InvitationAddress.State;
+  Autostart = true;
+  Initial   = Asked;
+
+  // On a clock due at once, not in `enter` — the mail would hold the commit that saved the row.
+  state Asked {
+    Expire { Within = TimeSpan.Zero; Accrues = false; }
+    on Expire {
+      this.Item.MailConfirmation();
+      goto Mailed;
+    }
+  }
+  terminal success Mailed { }
+}

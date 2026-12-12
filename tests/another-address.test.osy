@@ -21,7 +21,7 @@ principal NinaHome => User.Single(u => u.Email == "nina.home@elsewhere.test");
 /// Sam invites `email` (allowing another address when `other`); answers the mailed link's tail, `key/token`.
 string InvitedWith(string email, bool other) {
   Invitation? sent = null;
-  runas (Sam) { sent = Invite(email, AppRole.Agent, anotherAddress: other); }
+  runas (Sam) { sent = Invitation.Invite(email, AppRole.Agent, anotherAddress: other); }
   Workflow.Settle(sent!);
   string tail = "";
   runas (AuthBootstrap) { tail = InvitationTokenFor(email); }
@@ -53,7 +53,7 @@ string ProofMailedTo(string to) {
 [Test(AddressDesk)]
 void the_links_key_shows_the_invited_address_to_a_newcomer() {
   var tail = InvitedWith("nina@desk.test", false);
-  var shown = InvitationByKey(InvitationKey.From(KeyOf(tail)));
+  var shown = InvitedView.Read(InvitationKey.From(KeyOf(tail)));
   Assert.Equal("nina@desk.test", shown.Email);
   Assert.True(shown.Open);
   Assert.False(shown.AnotherAddressAllowed);
@@ -62,8 +62,8 @@ void the_links_key_shows_the_invited_address_to_a_newcomer() {
 [Test(AddressDesk)]
 void without_the_option_no_other_address_is_offered_or_accepted() {
   var tail = InvitedWith("nina@desk.test", false);
-  Assert.NotEqual("", AskToJoinAs(InvitationKey.From(KeyOf(tail)), tail, "nina.home@elsewhere.test"));
-  Assert.NotEqual("", JoinByInvitation(tail, "nina.home@elsewhere.test", "Nina", "a-long-password-1"));
+  Assert.NotEqual("", InvitationAddress.AskToJoinAs(InvitationKey.From(KeyOf(tail)), tail, "nina.home@elsewhere.test"));
+  Assert.NotEqual("", Invitation.JoinByLink(tail, "nina.home@elsewhere.test", "Nina", "a-long-password-1"));
   runas (Sam) { Assert.False(User.Any(u => u.Email == "nina.home@elsewhere.test")); }
 }
 
@@ -71,14 +71,14 @@ void without_the_option_no_other_address_is_offered_or_accepted() {
 void with_the_option_another_address_joins_once_its_confirmation_is_opened() {
   var tail = InvitedWith("nina@desk.test", true);
   var key = InvitationKey.From(KeyOf(tail));
-  Assert.True(InvitationByKey(key).AnotherAddressAllowed);
-  Assert.Equal("", AskToJoinAs(key, tail, " Nina.Home@Elsewhere.test "));
+  Assert.True(InvitedView.Read(key).AnotherAddressAllowed);
+  Assert.Equal("", InvitationAddress.AskToJoinAs(key, tail, " Nina.Home@Elsewhere.test "));
   Workflow.Settle(AskedWith(key));
   // The confirmation mailed to it makes the account.
   var proof = ProofMailedTo("nina.home@elsewhere.test");
   Assert.NotEqual("", proof);
-  Assert.Equal("nina.home@elsewhere.test", ProvenAddress(AddressProof.From(proof)));
-  Assert.Equal("", JoinByInvitationAs(AddressProof.From(proof), tail, "Nina", "a-long-password-1"));
+  Assert.Equal("nina.home@elsewhere.test", InvitationAddress.ProvenEmail(AddressProof.From(proof)));
+  Assert.Equal("", InvitationAddress.JoinByLink(AddressProof.From(proof), tail, "Nina", "a-long-password-1"));
   runas (Sam) {
     Assert.True(User.Any(u => u.Email == "nina.home@elsewhere.test"));
     Assert.False(User.Any(u => u.Email == "nina@desk.test"));
@@ -95,9 +95,9 @@ void with_the_option_another_address_joins_once_its_confirmation_is_opened() {
 void with_the_option_typing_another_address_still_proves_nothing() {
   var tail = InvitedWith("nina@desk.test", true);
   var key = InvitationKey.From(KeyOf(tail));
-  Assert.Equal("", AskToJoinAs(key, tail, "nina.home@elsewhere.test"));
+  Assert.Equal("", InvitationAddress.AskToJoinAs(key, tail, "nina.home@elsewhere.test"));
   Workflow.Settle(AskedWith(key));
   // The token alone, without the proof mailed to the other address, makes no account for it.
-  Assert.NotEqual("", JoinByInvitation(tail, "nina.home@elsewhere.test", "Nina", "a-long-password-1"));
+  Assert.NotEqual("", Invitation.JoinByLink(tail, "nina.home@elsewhere.test", "Nina", "a-long-password-1"));
   runas (Sam) { Assert.False(User.Any(u => u.Email == "nina.home@elsewhere.test")); }
 }

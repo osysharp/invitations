@@ -30,7 +30,7 @@ principal Bea => User.Single(u => u.Email == "bea@acme.test");
 [Test(Desk)]
 void an_invitation_is_mailed_once_with_its_link_after_it_is_saved() {
   Invitation? sent = null;
-  runas (Sam) { sent = Invite("  Nina@Desk.TEST ", AppRole.Agent, note: "Welcome aboard"); }
+  runas (Sam) { sent = Invitation.Invite("  Nina@Desk.TEST ", AppRole.Agent, note: "Welcome aboard"); }
   Workflow.Settle(sent!);
   runas (AuthBootstrap) {
     Assert.Equal(1, InvitationMailsTo("nina@desk.test"));
@@ -48,8 +48,8 @@ void an_invitation_is_mailed_once_with_its_link_after_it_is_saved() {
 void pressing_send_twice_is_one_invitation_and_one_mail() {
   Invitation? first = null;
   Invitation? second = null;
-  runas (Sam) { first = Invite("nina@desk.test", AppRole.Agent); }
-  runas (Sam) { second = Invite("nina@desk.test", AppRole.Agent); }
+  runas (Sam) { first = Invitation.Invite("nina@desk.test", AppRole.Agent); }
+  runas (Sam) { second = Invitation.Invite("nina@desk.test", AppRole.Agent); }
   Workflow.Settle(first!);
   Assert.Equal(first!.Id, second!.Id);
   runas (Sam) { Assert.Equal(1, Invitation.Count(i => i.Email == "nina@desk.test")); }
@@ -58,17 +58,17 @@ void pressing_send_twice_is_one_invitation_and_one_mail() {
 
 [Test(Desk)]
 void somebody_who_may_not_invite_cannot() {
-  runas (Mo) { Assert.Denied(() => Invite("nina@desk.test", AppRole.Agent)); }
+  runas (Mo) { Assert.Denied(() => Invitation.Invite("nina@desk.test", AppRole.Agent)); }
 }
 
 [Test(Desk)]
 void an_invitation_never_carries_the_sign_in_flows_role() {
-  runas (Sam) { Assert.Denied(() => Invite("nina@desk.test", AppRole.Authenticator)); }
+  runas (Sam) { Assert.Denied(() => Invitation.Invite("nina@desk.test", AppRole.Authenticator)); }
 }
 
 [Test(Desk)]
 void what_an_invitation_grants_is_fixed_when_it_is_sent() {
-  runas (Sam) { Invite("nina@desk.test", AppRole.Agent); }
+  runas (Sam) { Invitation.Invite("nina@desk.test", AppRole.Agent); }
   runas (Sam) {
     var inv = Invitation.Single(i => i.Email == "nina@desk.test");
     Assert.Denied(() => { inv.Role = AppRole.Admin; });
@@ -94,14 +94,14 @@ void a_company_admin_invites_into_their_company_and_nowhere_else() {
   Company? globex = null;
   runas (Sam) { acme = Company.Single(c => c.Name == "Acme"); globex = Company.Single(c => c.Name == "Globex"); }
   runas (Bea) {
-    var inv = Invite("carl@acme.test", AppRole.CustomerAdmin, organization: acme);
+    var inv = Invitation.Invite("carl@acme.test", AppRole.CustomerAdmin, organization: acme);
     Assert.Equal("Acme", inv.Organization!.Name);
   }
   // Another company is one Bea cannot even read, so the call is refused before it runs — as not found, which says
   // nothing about whether it exists.
-  runas (Bea) { Assert.Throws<NotFoundException>(() => Invite("carl@globex.test", AppRole.CustomerAdmin, organization: globex)); }
+  runas (Bea) { Assert.Throws<NotFoundException>(() => Invitation.Invite("carl@globex.test", AppRole.CustomerAdmin, organization: globex)); }
   // …and not to an app-wide role, which would make them staff of the whole app.
-  runas (Bea) { Assert.Denied(() => Invite("carl@acme.test", AppRole.Admin)); }
+  runas (Bea) { Assert.Denied(() => Invitation.Invite("carl@acme.test", AppRole.Admin)); }
 }
 
 [Test(Desk)]
@@ -109,15 +109,15 @@ void an_invitation_may_carry_no_role_at_all() {
   // The floor refuses the sign-in flow's role — and an invitation with NO role is not that role (an unknown `Role ==`
   // would be, since an unknown deny applies; the floor tests `Role != null` first).
   runas (Sam) {
-    var sent = Invite("guest@desk.test");
+    var sent = Invitation.Invite("guest@desk.test");
     Assert.Null(sent.Role);   // read as Sam, who may — outside the block the test is nobody, who reads no invitation
   }
 }
 
 [Test(Desk)]
 void inviting_somebody_who_already_holds_it_says_so() {
-  runas (Sam) { Assert.Throws(() => Invite("sam@desk.test", AppRole.Admin)); }
-  runas (Sam) { Assert.Throws(() => Invite("not an address", AppRole.Agent)); }
+  runas (Sam) { Assert.Throws(() => Invitation.Invite("sam@desk.test", AppRole.Admin)); }
+  runas (Sam) { Assert.Throws(() => Invitation.Invite("not an address", AppRole.Agent)); }
 }
 
 // ── A role is invited to where the app says it may be held (`RoleChoice.HeldIn`): one held only inside an organisation
@@ -125,10 +125,10 @@ void inviting_somebody_who_already_holds_it_says_so() {
 [Test(Desk)]
 void a_role_held_only_inside_an_organisation_is_never_sent_as_an_app_role() {
   runas (Sam) {
-    var refused = Assert.Throws<ValidationException>(() => Invite("carl@desk.test", AppRole.CustomerAdmin));
+    var refused = Assert.Throws<ValidationException>(() => Invitation.Invite("carl@desk.test", AppRole.CustomerAdmin));
     Assert.Contains("held only inside an organisation", refused.Message);
     var acme = Company.Single(c => c.Name == "Acme");
-    var sent = Invite("carl@acme.test", AppRole.CustomerAdmin, organization: acme);
+    var sent = Invitation.Invite("carl@acme.test", AppRole.CustomerAdmin, organization: acme);
     Assert.Equal(AppRole.CustomerAdmin, sent.Role);
   }
 }

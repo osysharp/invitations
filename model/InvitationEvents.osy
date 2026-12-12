@@ -1,0 +1,27 @@
+namespace Osysharp.Invitations;
+
+using Osysharp.Identity;
+
+/// Told when an invitation is accepted, after what it gives is given — so the app gives what else it carries (a role of
+/// the app's own, a seat at a desk). It runs inside the acceptance's own write, JUDGED FOR THE PERSON WHO SENT the
+/// invitation, as they stand now, exactly as the grant is (SECURITY-INVARIANT(an-invitations-grant-is-its-inviters)): a
+/// write of yours another package's rules refuse for the sender is refused, and nothing of the acceptance lands — the
+/// invitation stays open and the person is told why.
+///
+/// Your code here runs as the SYSTEM, with your app's own denies off: nobody is signed in to it (`Session.CurrentUser` is
+/// null), and your app's rules on your own rows do not bind what it writes. Only another package's rules do, as they bind
+/// app code at any kit's seam (Platform.Tests AppCodeAtAKitActorsSeamRunsAsBeforeTests). So decide ONLY from what the
+/// sender fixed: the invitation's fields nobody changes once it is sent (`Email`, `Role`, `Organization`, `SentBy`), and
+/// rows the platform stamped with whoever made them (`[CreatedBy]`), checked against `SentBy` and asked again of that person
+/// as they stand now. Never decide from a field somebody else may still edit, such as `Note`: whoever can edit the
+/// invitation would then choose what the sender's acceptance gives.
+///
+///     public class DeskInvitations : InvitationEvents {
+///       public override void Accepted(Invitation invitation, Principal person) { SeatAtTheDesk(invitation, person); }
+///     }
+///     app.Invitations = new InvitationsSetup { Events = new DeskInvitations() };
+///
+/// Throw to refuse the acceptance; the sentence reaches the person at the door they used.
+public class InvitationEvents {
+  public virtual void Accepted(Invitation invitation, Principal person) { }
+}

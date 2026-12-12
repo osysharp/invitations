@@ -81,7 +81,7 @@ string LinkTokenFor(string email) {
 [Test(SamInvitedTwoAdmins)]
 void an_admins_invitation_makes_an_admin_of_an_account_that_is_not_one() {
   // Ada, accepting, is not an admin — the rule is asked about Sam, who sent it and is.
-  runas (Ada) { AcceptInvitation(MyInvitations()[0]); }
+  runas (Ada) { Invitation.Mine()[0].Accept(); }
   Assert.Equal(3, Admins());
   Assert.Equal(InvitationStatus.Accepted, StatusOfTheInvitationTo("ada@desk.test"));
 }
@@ -89,7 +89,7 @@ void an_admins_invitation_makes_an_admin_of_an_account_that_is_not_one() {
 [Test(SamInvitedTwoAdmins)]
 void an_admins_invitation_makes_an_admin_of_a_newcomer() {
   // The mailed link is answered by nobody at all — and the rule is still asked about Sam.
-  Assert.Equal("", JoinByInvitation(LinkTokenFor("nina@desk.test"), "nina@desk.test", "Nina", "a-long-password-1"));
+  Assert.Equal("", Invitation.JoinByLink(LinkTokenFor("nina@desk.test"), "nina@desk.test", "Nina", "a-long-password-1"));
   Assert.Equal(3, Admins());
   Assert.Equal(InvitationStatus.Accepted, StatusOfTheInvitationTo("nina@desk.test"));
 }
@@ -99,7 +99,7 @@ void an_inviter_who_is_no_longer_an_admin_gives_nothing() {
   // Sam sent it as an admin, and is not one when it is accepted: refused at the door in the rule's own words, the
   // invitation still open, nothing given.
   runas (Ada) {
-    var refusal = Assert.Throws(() => AcceptInvitation(MyInvitations()[0]));
+    var refusal = Assert.Throws(() => Invitation.Mine()[0].Accept());
     Assert.Contains("Only an admin makes an admin.", refusal.Message);
   }
   Assert.Equal(1, Admins());
@@ -109,7 +109,7 @@ void an_inviter_who_is_no_longer_an_admin_gives_nothing() {
 [Test(SamIsNoLongerAnAdmin)]
 void a_newcomer_is_not_made_an_account_by_an_inviter_who_is_no_longer_an_admin() {
   Assert.Contains("Only an admin makes an admin.",
-    JoinByInvitation(LinkTokenFor("nina@desk.test"), "nina@desk.test", "Nina", "a-long-password-1"));
+    Invitation.JoinByLink(LinkTokenFor("nina@desk.test"), "nina@desk.test", "Nina", "a-long-password-1"));
   runas (Rae) { Assert.False(User.Any(u => u.Email == "nina@desk.test")); }
   Assert.Equal(1, Admins());
   Assert.Equal(InvitationStatus.Pending, StatusOfTheInvitationTo("nina@desk.test"));
@@ -118,7 +118,7 @@ void a_newcomer_is_not_made_an_account_by_an_inviter_who_is_no_longer_an_admin()
 [Test(SamWasSwitchedOff)]
 void an_invitation_whose_sender_has_been_switched_off_is_refused_in_plain_words() {
   runas (Ada) {
-    var refusal = Assert.Throws(() => AcceptInvitation(MyInvitations()[0]));
+    var refusal = Assert.Throws(() => Invitation.Mine()[0].Accept());
     Assert.Contains("the person who sent it is no longer here", refusal.Message);
   }
   Assert.Equal(2, Admins());
@@ -158,7 +158,7 @@ void RaeAskedASeatOnSamsInvitation() {
 void the_accepted_event_acts_for_the_sender() {
   // Ada accepts, signed in. The app's `Accepted` is called inside the kit's grant for the SENDER, so it acts for Sam: the
   // row it makes is made for Sam, and `Security.AskedById` reads Sam there. Not Ada, who accepted, and not nobody.
-  runas (Ada) { AcceptInvitation(MyInvitations()[0]); }
+  runas (Ada) { Invitation.Mine()[0].Accept(); }
   runas (Sam) {
     var sam = User.Single(u => u.Email == "sam@desk.test").Id;
     var seen = AcceptanceSeen.Single(s => s.Invitation.Email == "ada@desk.test");
@@ -176,7 +176,7 @@ string WhoIs(Guid? id, Guid sam) {
 void a_seat_the_sender_asked_is_given() {
   // Ada accepts, signed in. Sam asked for her seat (his `SeatAsAgent` row), so the app's `Accepted` seats her as an agent
   // in Acme through the Organizations kit.
-  runas (Ada) { AcceptInvitation(MyInvitations()[0]); }
+  runas (Ada) { Invitation.Mine()[0].Accept(); }
   Assert.Equal(InvitationStatus.Accepted, StatusOfTheInvitationTo("ada@desk.test"));
   runas (Sam) {
     Assert.True(MembershipRole.Any(r => r.Membership.Member.Email == "ada@desk.test" && r.Membership.Organization.Name == "Acme"
@@ -188,7 +188,7 @@ void a_seat_the_sender_asked_is_given() {
 void a_seat_the_sender_did_not_ask_is_not_given() {
   // The override decides only from what the SENDER fixed: Rae's ask is stamped as Rae's, and the note says what anyone may
   // edit it to. Ada joins Acme, as Sam's invitation says, and is seated as nothing.
-  runas (Ada) { AcceptInvitation(MyInvitations()[0]); }
+  runas (Ada) { Invitation.Mine()[0].Accept(); }
   Assert.Equal(InvitationStatus.Accepted, StatusOfTheInvitationTo("ada@desk.test"));
   runas (Sam) {
     Assert.True(Membership.Any(m => m.Member.Email == "ada@desk.test" && m.Organization.Name == "Acme"));
@@ -200,7 +200,7 @@ void a_seat_the_sender_did_not_ask_is_not_given() {
 void an_invitation_nobody_is_recorded_as_sending_is_judged_for_nobody() {
   // It names Sam, an admin — but the platform recorded nobody as sending it, and nobody makes an admin.
   runas (Ada) {
-    var refusal = Assert.Throws(() => AcceptInvitation(MyInvitations()[0]));
+    var refusal = Assert.Throws(() => Invitation.Mine()[0].Accept());
     Assert.Contains("Only an admin makes an admin.", refusal.Message);
   }
   Assert.Equal(2, Admins());

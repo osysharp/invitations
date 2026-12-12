@@ -1,0 +1,23 @@
+namespace Osysharp.Invitations;
+
+using Osysharp.Organizations;
+
+/// The app's own reasons to refuse an invitation, asked by `Invitation.Invite` after the kit's checks and before anything is saved —
+/// how many people an organisation may hold, which domains may be invited at all. Answer the sentence the inviter reads,
+/// naming what to do instead; "" lets the invitation through:
+///
+///     public class TeamSizeRules : InvitationRules {
+///       public override string Refusal(string email, role? role, Organization? organization) {
+///         if (organization != null && Membership.Count(m => m.Organization == organization && m.IsActive) >= 10) {
+///           return "A team holds ten people — remove somebody first.";
+///         }
+///         return base.Refusal(email, role, organization);
+///       }
+///     }
+///
+/// `email` is the invited address, normalised. A resend asks nothing: it is the same invitation, already let through.
+public class InvitationRules {
+  public virtual string Refusal(string email, role? role, Organization? organization) {
+    return "";
+  }
+}

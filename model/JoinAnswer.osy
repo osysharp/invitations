@@ -1,0 +1,11 @@
+namespace Osysharp.Invitations;
+
+/// What a newcomer's answer carries over the mailed link — the address they typed (it must be the invited one), the name
+/// they gave, and their password's hash (never the password).
+public class JoinAnswer {
+  [ExternalName("email")] public string Email = "";
+  [ExternalName("name")] public string Name = "";
+  [ExternalName("passwordHash")] public string PasswordHash = "";
+  /// For another address than the invited one: the `AddressProof` its confirmation mail carried.
+  [ExternalName("proof")] public string Proof = "";
+}

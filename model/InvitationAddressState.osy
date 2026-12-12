@@ -1,0 +1,4 @@
+namespace Osysharp.Invitations;
+
+// ⚠ Appended, never inserted.
+public enum InvitationAddressState { [Label("Asked")] Asked, [Label("Mailed")] Mailed }

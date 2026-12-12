@@ -1,0 +1,326 @@
+namespace Osysharp.Invitations;
+
+using Osysharp.Identity;
+using Osysharp.Organizations;
+using Osysharp.Mail;
+using Osysharp.UserAccounts;
+
+/// An invitation for one ADDRESS to join the app — with `Role`, and within `Organization` when it names one. Everything
+/// it will grant is fixed when it is sent: nobody edits an invitation into a bigger one, and accepting cannot choose.
+///
+/// SECURITY-INVARIANT(invitations-answered-only-by-the-invited-address): an invitation is accepted only by the address it
+/// was sent to — by a NEWCOMER through the mailed link (whose token is single-use and stored only as a hash, and which
+/// makes an account for that address and no other), or by an EXISTING account only through the app, signed in — every
+/// step, the second factor included — with that address PROVEN. Holding the mailbox never accepts for an account
+/// (a password reset would at least ask for its second factor), and having typed the address never accepts as it.
+/// One exception, chosen by the inviter when they send it (`AnotherAddressAllowed`): a newcomer may make their account
+/// for ANOTHER address — but only one PROVEN by a confirmation mailed to it (`AddressProof`), before the account is made.
+/// Guarded by tests/accept.test.osy and tests/another-address.test.osy.
+///
+/// SECURITY-INVARIANT(invitations-grant-only-what-was-sent): what an invitation grants is fixed at send — its address,
+/// role and organisation are never edited, it never carries the sign-in flow's `Authenticator` role, and the person it
+/// names as the inviter is whoever sent it. Floors, so no grant the app writes loosens them. Guarded by
+/// tests/invite.test.osy.
+[Authority(Extensible)]
+public entity Invitation {
+  [CreatedAt] DateTime? CreatedAt;
+  /// The address invited — normalised (`NormalisedEmail`), the only one that may answer.
+  [Required("Say who to invite — an address."), MaxLength(255)] string Email;
+  /// The app role the person will hold — or, with `Organization`, the role they will hold there. None: they join with
+  /// no role (or as a plain member of the organisation).
+  role? Role;
+  /// The organisation they are invited into, if any.
+  Organization? Organization;
+  /// A line from the inviter, quoted in the mail.
+  [MaxLength(1000)] string? Note;
+  [Required] Principal InvitedBy;
+  /// Who the platform recorded as sending it — the person whose rights its grant is judged for (`GrantWhatWasSent`).
+  /// No code writes it; for an invitation sent before 2.1.0 the app's migration fills it in from `InvitedBy`, which the
+  /// floor below has always held to the sender.
+  [CreatedBy] Guid? SentBy;
+  /// How long it stays open from when it was last sent.
+  TimeSpan ValidFor = TimeSpan.FromDays(7);
+  /// When to remind an invitee who has not answered, and how often after that (zero: once).
+  TimeSpan RemindAfter = TimeSpan.FromDays(3);
+  TimeSpan RemindEvery = TimeSpan.FromDays(2);
+  DateTime? SentAt;
+  int Sends = 0;
+  int Reminders = 0;
+  /// When it lapses, unanswered — from the last time it was sent.
+  DateTime? ExpiresAt;
+  InvitationStatus Status;
+  Principal? AcceptedBy;
+  DateTime? AcceptedAt;
+  /// Who revoked it, or last resent it — written by the person doing it, as they do it (`Invitation.Revoke`,
+  /// `Invitation.Resend`), which is what asks whether they may: the write needs the app's `update` grant.
+  Principal? RevokedBy;
+  Principal? LastSentBy;
+  /// Whether the newcomer may make their account for ANOTHER address than the one invited — proven by a confirmation
+  /// mailed to it before the account is made. Off unless the inviter says so; fixed at send.
+  bool AnotherAddressAllowed = false;
+
+  security {
+    // The mailed link's key reads the invitation it was made for — the page shows the invited address from it, so the
+    // newcomer never types it.
+    allow read by InvitationKey;
+    allow read, create, update when MayInvite;
+    // The invitee sees what they are invited to — once they have proven they are its address.
+    allow read when IsAuthenticated && user.EmailVerifiedAt != null where Email == user.Email;
+    // `Role != null` first: an invitation with no role is unknown to `Role == …`, and an unknown deny applies.
+    deny create where Role != null && Role == role.Authenticator;
+    deny create where InvitedBy != user;
+    // Fixed at send — what it grants, to whom, and from whom.
+    deny update Email;
+    deny update Role;
+    deny update Organization;
+    deny update InvitedBy;
+    deny update ValidFor;
+    deny update AnotherAddressAllowed;
+    // Its run's record — moved by the run alone (which writes as the system), never by a person.
+    deny update SentAt;
+    deny update Sends;
+    deny update Reminders;
+    deny update ExpiresAt;
+    deny update AcceptedBy;
+    deny update AcceptedAt;
+    // …by its run, which writes as its own actor: the run's record, and nothing an inviter fixed.
+    allow read when user == Actor.Of<InvitationRun>();
+    allow update SentAt, Sends, Reminders, ExpiresAt, AcceptedBy, AcceptedAt when user == Actor.Of<InvitationRun>();
+  }
+
+  /// Invite `email` — to hold `role` in the app, or (with `organization`) to join that organisation, holding `role` there.
+  /// Mailed once it is saved; reminded, and lapsing, on `app.Invitations`' cadence. Pressing it twice is one invitation:
+  /// an address already waiting on the same invitation gets no second mail (`Invitation.Resend` is how to send again).
+  /// Throws the sentence to show for something that is not an address, or a person who already holds what it would give.
+  /// `anotherAddress`: the newcomer may make their account for another address than `email` — proven by a confirmation
+  /// mailed to it before the account is made. Off by default: only the invited address answers.
+  /// `saveNow: false` leaves the invitation unsaved, for an app that saves rows travelling with it in the SAME commit (Admin's
+  /// custom roles): nothing is mailed until the caller commits, and a commit that is refused leaves no invitation behind. It
+  /// is judged exactly as one saved here; an invitation already waiting is returned as it is.
+  public static Invitation Invite(string email, role? role = null, Osysharp.Organizations.Organization? organization = null, string note = "", bool anotherAddress = false,
+                           bool saveNow = true) {
+    var address = NormalisedEmail(email);
+    if (!LooksLikeEmail(address)) { throw new ValidationException("That does not look like an email address."); }
+    // A role is invited to where the app says it may be held (`RoleChoice.HeldIn`).
+    if (role != null && IsOfferedRole(role.Value) && !IsOfferedRole(role.Value, organization == null ? RoleScope.App : RoleScope.Organization)) {
+      throw new ValidationException(organization == null
+        ? "That role is held only inside an organisation — invite them to the organisation."
+        : "That role is held across the app, not inside an organisation.");
+    }
+    var existing = Invitation.FirstOrDefault(i => i.Email == address && i.Status == InvitationStatus.Pending
+      && i.Organization == organization && i.Role == role);
+    if (existing != null) { return existing; }
+    var person = Principal.FirstOrDefault(p => p.Email == address);
+    if (person != null && AlreadyHolds(person, role, organization)) {
+      throw new ValidationException($"{address} already has that — there is nothing to invite them to.");
+    }
+    var setup = App.Setting<InvitationsSetup>();
+    var refusal = setup.Rules.Refusal(address, role, organization);
+    if (refusal != "") { throw new ValidationException(refusal); }
+    var made = new Invitation {
+      Email = address, Role = role, Organization = organization, InvitedBy = Session.CurrentUser!,
+      Note = note.Trim() == "" ? null : note.Trim(),
+      ValidFor = setup.ValidFor, RemindAfter = setup.RemindAfter, RemindEvery = setup.RemindEvery,
+      AnotherAddressAllowed = anotherAddress,
+    };
+    if (saveNow) { UnitOfWork.Commit(); }
+    return made;
+  }
+
+  /// Does `person` already hold what an invitation with `role` (in `organization`) would give?
+  private static bool AlreadyHolds(Principal person, role? role, Osysharp.Organizations.Organization? organization) {
+    if (organization != null) {
+      var org = organization!;
+      if (!Membership.Any(m => m.Organization == org && m.Member == person && m.IsActive)) { return false; }
+      return role == null || MembershipRole.IsHeldBy(person, org, role.Value);
+    }
+    return role != null && RoleGrant.Any(g => g.Member == person && g.Role == role.Value);
+  }
+
+  /// Withdraw a waiting invitation: its link stops working and it can no longer be accepted. Needs the right to change
+  /// it (`MayInvite`, or what the app grants) — the revoker is recorded as they do it.
+  public void Revoke() {
+    if (this.Status != InvitationStatus.Pending) { throw new ValidationException("Only a waiting invitation can be revoked."); }
+    this.RevokedBy = Session.CurrentUser;
+    InvitationFlow.RaiseRevoke(this);
+    UnitOfWork.Commit();
+  }
+
+  /// Send a waiting invitation again: a new link (the old one stops working) and its time starts over. Not within a
+  /// minute of the last send, and not once it has been sent five times in all (the first send and four more; reminders,
+  /// the run's own cadence, are not counted), nor while its address has had all the invitation mail it may get (five an
+  /// hour, twenty a day, from every invitation to it) — nobody runs up the invitee's inbox.
+  /// Its run refuses it (`InvitationFlow`'s `Resend`), so the limit holds however the event is raised.
+  public void Resend() {
+    if (this.Status != InvitationStatus.Pending) { throw new ValidationException("Only a waiting invitation can be sent again — invite them afresh."); }
+    this.LastSentBy = Session.CurrentUser;
+    InvitationFlow.RaiseResend(this);
+    UnitOfWork.Commit();
+  }
+
+  /// The waiting invitations the signed-in person may accept — those to their own, PROVEN, address.
+  [SuppressWarning("cost-unbounded-read")]   // one person's waiting invitations — each expires, so a handful at most
+  public static List<Invitation> Mine() {
+    var me = Session.CurrentUser;
+    if (me == null || me.EmailVerifiedAt == null) { return []; }
+    return Invitation.Where(i => i.Email == me.Email && i.Status == InvitationStatus.Pending)
+      .Include(i => i.Organization).Include(i => i.InvitedBy).OrderByDescending(i => i.SentAt).ToList();
+  }
+
+  /// The address the invitee opens — the kit's page, holding the invitation's key (which shows the invited address) and
+  /// the link's single-use token (which answers it).
+  private string Link(string callbackUrl) {
+    return Accounts.Link($"/invite/{InvitationKey.For(this)}/" + TokenOf(callbackUrl));
+  }
+
+  /// Mail this invitation with the link `callbackUrl` answers — the first time, after a resend, or as a reminder. Nothing is
+  /// mailed while its address has had all the invitation mail it may get (`InvitationMailed.MayMailTo`).
+  internal void Mail(string callbackUrl, bool reminder) {
+    if (!InvitationMailed.MayMailTo(this.Email)) { return; }
+    new InvitationMailed { Email = NormalisedEmail(this.Email), At = DateTime.UtcNow };
+    var mails = App.Setting<InvitationsSetup>().Mails;
+    var link = this.Link(callbackUrl);
+    var mail = reminder ? mails.Reminder(this, link) : mails.Invitation(this, link);
+    OutgoingMail.SendRendered(this.Email, mail, $"invitation-{this.Id}-{this.Sends}-{this.Reminders}");
+  }
+
+  /// What the invitation brings, in words — "Acme", "the team", for the mail and the page.
+  public string InvitedInto() {
+    if (this.Organization != null) { return this.Organization!.Name; }
+    return Accounts.AppName();
+  }
+
+  /// Who sent this invitation, in words a person reads — their name, else their address (`PersonName`), else "someone at
+  /// Acme": an inviter with neither (a system account) must not leave a blank where a name belongs ("invited by ·",
+  /// " invited you to Acme" — the beta, 2026-10-14, for an operator account made without a name).
+  internal string InviterName() {
+    var named = PersonName(this.InvitedBy);
+    return named != "" ? named : $"someone at {this.InvitedInto()}";
+  }
+
+  public static void RevokeById(Guid id) { Invitation.Single(x => x.Id == id).Revoke(); }
+
+  public static void ResendById(Guid id) { Invitation.Single(x => x.Id == id).Resend(); }
+}
+
+workflow InvitationFlow {
+  Tracks    = Invitation.Status;
+  Autostart = true;
+  Initial   = Pending;
+  // ⚑ ITS OWN ACTOR, ACTING FOR NOBODY. The inviter is asked when they send it (`MayInvite`, the floor above), the
+  //   invitee at `Accept` (`[Authorize]`, `Candidates`, or the mailed link's token); what the inviter chose keeps its
+  //   judgement for them (`Invitation.GrantWhatWasSent`, `[JudgedFor(invitation.SentBy)]`). The run itself does what neither of
+  //   them may — so it does not act for the person who started it.
+  RunsAs    = InvitationRun;
+  ActsFor   = Nobody;
+
+  /// Accepted. Raised by the invitee in the app — signed in, with the invited address proven — or answered over the
+  /// mailed link by a newcomer, which carries no principal at all (the link is the permission, and it can only make an
+  /// account for the invited address).
+  [Authorize(u => u.Email == this.Item.Email && u.EmailVerifiedAt != null)]
+  event Accept(string? email, string? name, string? passwordHash, string? proof);
+  /// Withdrawn. Raised by whoever may invite (`MayInvite`), or by whoever the invitation records as withdrawing it —
+  /// `Invitation.Revoke` writes `RevokedBy` first, and only someone the app lets change the invitation (an organisation's
+  /// own admin, by a grant on `Invitation`) may write it. Never the invitee, never the run itself.
+  [Authorize(u => MayInvite || u == this.Item.RevokedBy)]
+  event Revoke();
+  /// Sent again. Raised by whoever may invite, or by whoever the invitation records as sending it again —
+  /// `Invitation.Resend` writes `LastSentBy` first, under the same right to change the invitation.
+  [Authorize(u => MayInvite || u == this.Item.LastSentBy)]
+  event Resend();
+
+  on Revoke { goto Revoked; }
+
+  state Pending {
+    // ⚑ CANDIDATES ARE THE INVITED ADDRESS, PROVEN — so the in-app door (and a work list showing it) is that person's
+    //   alone. The mailed link answers this same slot with no principal; its handler makes an account for the invited
+    //   address only, and refuses an address that already has one (that person signs in and accepts here instead).
+    subscribe Accept() as Acceptance {
+      Candidates = u => u.Email == this.Item.Email && u.EmailVerifiedAt != null;
+      Finished {
+        Within = this.Item.ValidFor;
+        Accrues = false;
+        Remind Chase(After = this.Item.RemindAfter, ThenEvery = this.Item.RemindEvery, Accrues = false) {
+          this.Item.Reminders = this.Item.Reminders + 1;
+          this.Item.Mail(Acceptance.CallbackUrl(), true);
+        }
+        Unfinished { goto Expired; }
+      }
+    }
+
+    // The mail goes out on a clock due at once, not in `enter`: an autostarted run's first step is part of the commit
+    // that saved the invitation, and a send there would hold that commit (lint workflow-first-step-waits-on-a-slow-call).
+    Expire { Within = TimeSpan.Zero; Accrues = false; }
+    on Expire {
+      var now = DateTime.UtcNow;
+      this.Item.SentAt = now;
+      this.Item.Sends = this.Item.Sends + 1;
+      this.Item.ExpiresAt = now + this.Item.ValidFor;
+      this.Item.Mail(Acceptance.CallbackUrl(), false);
+    }
+
+    // Sent again: the state is entered afresh (`fresh` — a plain self-goto keeps the open slot and its clock), so the
+    // old link dies with its slot, a new one is mailed, and the time it stays open starts over.
+    //
+    // SECURITY-INVARIANT(invitations-resend-is-throttled): sending again is refused within a minute of the last send,
+    // once the invitation has been sent five times, and while its address has had all the invitation mail it may get
+    // (`InvitationMailed.MayMailTo`) — here, on the event, so it holds for `Invitation.Resend` and for the event raised any other
+    // way, and read from the runs' own records (`SentAt`, `Sends`, `InvitationMailed`), which no person may write.
+    // Guarded by tests/lifecycle.test.osy `sending_again_waits_a_minute_and_stops_after_five_sends` and
+    // `an_address_is_mailed_five_invitations_an_hour_and_twenty_a_day_however_they_are_sent`.
+    on Resend {
+      var last = this.Item.SentAt;
+      if (last != null && last > DateTime.UtcNow - TimeSpan.FromMinutes(1)) {
+        throw new ValidationException("It was sent less than a minute ago — wait a minute before sending it again.");
+      }
+      if (this.Item.Sends >= 5) {
+        throw new ValidationException("This invitation has been sent five times already — revoke it, and invite them afresh if they still need it.");
+      }
+      if (!InvitationMailed.MayMailTo(this.Item.Email)) {
+        throw new ValidationException("That address has been sent as many invitations as it may get for now — send it again later.");
+      }
+      goto Pending fresh;
+    }
+
+    on Acceptance(string? email, string? name, string? passwordHash, string? proof) {
+      var invitation = this.Item;
+      Principal? who = actor;
+      if (who == null) {
+        // The mailed link — a newcomer. Only for the invited address — or, when the invitation allows it, another
+        // address PROVEN by its confirmation mail — and only when it has no account yet.
+        var address = email == null ? "" : NormalisedEmail(email);
+        if (address == "" || (address != invitation.Email && !invitation.ProvesAddress(address, proof))) {
+          throw new ValidationException("This invitation was sent to another address — it can make an account only for that one.");
+        }
+        if (Principal.Any(p => p.Email == address)) {
+          throw new ValidationException("That address already has an account. Sign in, and accept the invitation there.");
+        }
+        if (passwordHash == null || passwordHash == "") {
+          throw new ValidationException("Choose a password to make your account.");
+        }
+        who = invitation.NewAccount(address, name ?? "", passwordHash);
+      }
+      // The role is the INVITER's to give, as they stand now — not as they stood when they sent it. Someone who has
+      // left since gives nothing.
+      if (!invitation.InvitedBy.IsActive) {
+        throw new ValidationException("This invitation cannot be accepted — the person who sent it is no longer here. Ask for a new one.");
+      }
+      // The APP's own rules hold for what the invitation gives, as on any write
+      // (SECURITY-INVARIANT(an-apps-deny-binds-every-kits-code)) — `deny create where Role == X` on `RoleGrant` or
+      // `MembershipRole`, judged for the INVITER (`Invitation.GrantWhatWasSent`), who chose it. Refused, nothing of the acceptance
+      // lands (no account is made) and the invitation stays open; the person is told why, at the door they used. (A
+      // security refusal is caught only as `Exception`; this kit's own rules and those it is built on do not bind its run.)
+      try { Invitation.GrantWhatWasSent(invitation, who!); }
+      catch (Exception e) {
+        throw new ValidationException("This invitation cannot be accepted — this app's own rules refuse what it gives. " + e.Message);
+      }
+      invitation.AcceptedBy = who;
+      invitation.AcceptedAt = DateTime.UtcNow;
+      goto Accepted;
+    }
+  }
+
+  terminal success Accepted { }
+  terminal cancel  Revoked  { Message = "invitation revoked"; }
+  terminal error   Expired  { Message = "invitation expired"; }
+}
