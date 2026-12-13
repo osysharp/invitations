@@ -19,7 +19,7 @@ public component InviteForm(Organization? into = null, Action onSent = null, boo
   string sent = "";
   List<RoleOption> roles = [];
   // Only the roles that may be held where this invitation leads — inside `into`, or across the app.
-  on mount { roles = OfferedRoles(into == null ? RoleScope.App : RoleScope.Organization).Where(c => offer == null || offer.Contains(c.Label)).ToList(); }
+  on mount { roles = RoleChoice.Offered(into == null ? RoleScope.App : RoleScope.Organization).Where(c => offer == null || offer.Contains(c.Label)).ToList(); }
 
   action Choose(RoleOption c) { chosen = c; }
   action Send() {

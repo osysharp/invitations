@@ -1,7 +1,7 @@
 // WHO SENT AN INVITATION IS NAMED — on the page and in the mail — whatever the account holds. Measured on the beta,
 // 2026-10-14: an operator account made without a name sent one, and the organization's page read "invited by" with
 // nothing after it, while the invitee's mail began " invited you to …". `Invitation.InviterName` (and, under it, the Identity kit's
-// `PersonName`) is what both now say: the name, else the address, else "someone at <organization>".
+// `Principal.PersonName`) is what both now say: the name, else the address, else "someone at <organization>".
 
 using Osysharp.Identity;
 using Osysharp.UserAccounts;

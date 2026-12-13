@@ -24,7 +24,7 @@ using Osysharp.UserAccounts;
 [Authority(Extensible)]
 public entity Invitation {
   [CreatedAt] DateTime? CreatedAt;
-  /// The address invited — normalised (`NormalisedEmail`), the only one that may answer.
+  /// The address invited — normalised (`AccountAddress.Normalised`), the only one that may answer.
   [Required("Say who to invite — an address."), MaxLength(255)] string Email;
   /// The app role the person will hold — or, with `Organization`, the role they will hold there. None: they join with
   /// no role (or as a plain member of the organisation).
@@ -99,10 +99,10 @@ public entity Invitation {
   /// is judged exactly as one saved here; an invitation already waiting is returned as it is.
   public static Invitation Invite(string email, role? role = null, Osysharp.Organizations.Organization? organization = null, string note = "", bool anotherAddress = false,
                            bool saveNow = true) {
-    var address = NormalisedEmail(email);
-    if (!LooksLikeEmail(address)) { throw new ValidationException("That does not look like an email address."); }
+    var address = AccountAddress.Normalised(email);
+    if (!AccountAddress.LooksValid(address)) { throw new ValidationException("That does not look like an email address."); }
     // A role is invited to where the app says it may be held (`RoleChoice.HeldIn`).
-    if (role != null && IsOfferedRole(role.Value) && !IsOfferedRole(role.Value, organization == null ? RoleScope.App : RoleScope.Organization)) {
+    if (role != null && RoleChoice.IsOffered(role.Value) && !RoleChoice.IsOffered(role.Value, organization == null ? RoleScope.App : RoleScope.Organization)) {
       throw new ValidationException(organization == null
         ? "That role is held only inside an organisation — invite them to the organisation."
         : "That role is held across the app, not inside an organisation.");
@@ -177,7 +177,7 @@ public entity Invitation {
   /// mailed while its address has had all the invitation mail it may get (`InvitationMailed.MayMailTo`).
   internal void Mail(string callbackUrl, bool reminder) {
     if (!InvitationMailed.MayMailTo(this.Email)) { return; }
-    new InvitationMailed { Email = NormalisedEmail(this.Email), At = DateTime.UtcNow };
+    new InvitationMailed { Email = AccountAddress.Normalised(this.Email), At = DateTime.UtcNow };
     var mails = App.Setting<InvitationsSetup>().Mails;
     var link = this.Link(callbackUrl);
     var mail = reminder ? mails.Reminder(this, link) : mails.Invitation(this, link);
@@ -190,11 +190,11 @@ public entity Invitation {
     return Accounts.AppName();
   }
 
-  /// Who sent this invitation, in words a person reads — their name, else their address (`PersonName`), else "someone at
+  /// Who sent this invitation, in words a person reads — their name, else their address (`Principal.PersonName`), else "someone at
   /// Acme": an inviter with neither (a system account) must not leave a blank where a name belongs ("invited by ·",
   /// " invited you to Acme" — the beta, 2026-10-14, for an operator account made without a name).
   internal string InviterName() {
-    var named = PersonName(this.InvitedBy);
+    var named = this.InvitedBy.PersonName();
     return named != "" ? named : $"someone at {this.InvitedInto()}";
   }
 
@@ -288,7 +288,7 @@ workflow InvitationFlow {
       if (who == null) {
         // The mailed link — a newcomer. Only for the invited address — or, when the invitation allows it, another
         // address PROVEN by its confirmation mail — and only when it has no account yet.
-        var address = email == null ? "" : NormalisedEmail(email);
+        var address = email == null ? "" : AccountAddress.Normalised(email);
         if (address == "" || (address != invitation.Email && !invitation.ProvesAddress(address, proof))) {
           throw new ValidationException("This invitation was sent to another address — it can make an account only for that one.");
         }

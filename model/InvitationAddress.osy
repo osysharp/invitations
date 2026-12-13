@@ -10,7 +10,7 @@ public entity InvitationAddress {
   [CreatedAt] DateTime? CreatedAt;
   [Required] Invitation Invitation;
   /// The other address — normalised.
-  /// The address, normalised (`NormalisedEmail`) — one budget per inbox, however an invitation spelt it.
+  /// The address, normalised (`AccountAddress.Normalised`) — one budget per inbox, however an invitation spelt it.
   [Required, MaxLength(255)] string Email;
   /// The invitation's single-use token the newcomer holds — carried on into the confirmation link, which needs it to
   /// accept. The holder of the invitation's key already has it.
@@ -44,8 +44,8 @@ public entity InvitationAddress {
     var invitation = key.Row;
     if (!invitation.AnotherAddressAllowed) { return "This invitation is for " + invitation.Email + " — it can make an account only for that address."; }
     if (invitation.Status != InvitationStatus.Pending) { return "This invitation is no longer open — it may have been withdrawn, or it expired."; }
-    var address = NormalisedEmail(email);
-    if (!LooksLikeEmail(address)) { return "That does not look like an email address."; }
+    var address = AccountAddress.Normalised(email);
+    if (!AccountAddress.LooksValid(address)) { return "That does not look like an email address."; }
     if (address == invitation.Email) { return "That is the address you were invited at — join with it as it is."; }
     if (InvitationAddress.Count(a => a.Invitation == invitation) >= 3) {
       return "Confirmation has been asked for three addresses already — use one of those mails, or ask for a new invitation.";
@@ -60,7 +60,7 @@ public entity InvitationAddress {
     var invitation = this.Invitation;
     var link = Accounts.Link($"/invite/{InvitationKey.For(invitation)}/{this.Token}/as/{AddressProof.For(this)}");
     if (!InvitationMailed.MayMailTo(this.Email)) { return; }
-    new InvitationMailed { Email = NormalisedEmail(this.Email), At = DateTime.UtcNow };
+    new InvitationMailed { Email = AccountAddress.Normalised(this.Email), At = DateTime.UtcNow };
     var mail = App.Setting<InvitationsSetup>().Mails.AddressConfirmation(invitation, this.Email, link);
     OutgoingMail.SendRendered(this.Email, mail, $"invitation-address-{this.Id}");
   }

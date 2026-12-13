@@ -17,7 +17,7 @@ public class InvitationView {
   private static InvitationView Describe(Invitation i) {
     return new InvitationView {
       Id = i.Id, Email = i.Email, Into = i.InvitedInto(), From = i.InviterName(),
-      RoleName = i.Role == null ? "" : RoleLabel(i.Role.Value), ExpiresAt = i.ExpiresAt, Sends = i.Sends,
+      RoleName = i.Role == null ? "" : RoleChoice.LabelOf(i.Role.Value), ExpiresAt = i.ExpiresAt, Sends = i.Sends,
     };
   }
 

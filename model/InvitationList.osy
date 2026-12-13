@@ -18,11 +18,11 @@ public component InvitationList(Organization? into = null, bool canChange = true
     .Include(i => i.InvitedBy).OrderByDescending(i => i.SentAt).ToList();
   List<RoleOption> roles = [];
   string problem = "";
-  on mount { roles = OfferedRoles(); }
+  on mount { roles = RoleChoice.Offered(); }
 
   /// Who sent it, as `Invitation.InviterName` says it — computed here, on the client, from the row the list already holds.
   string SenderOf(Invitation i) {
-    return PersonName(i.InvitedBy) != "" ? PersonName(i.InvitedBy) : (into != null ? "someone at " + into!.Name : "someone");
+    return i.InvitedBy.PersonName() != "" ? i.InvitedBy.PersonName() : (into != null ? "someone at " + into!.Name : "someone");
   }
 
   /// A role's name for people, from the roles the app offers — "" for none.

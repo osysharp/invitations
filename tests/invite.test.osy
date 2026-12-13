@@ -136,11 +136,11 @@ void a_role_held_only_inside_an_organisation_is_never_sent_as_an_app_role() {
 [Test(Desk)]
 void the_roles_offered_are_the_ones_held_where_the_invitation_leads() {
   runas (Sam) {
-    var appWide = OfferedRoles(RoleScope.App).Select(o => o.Label).ToList();
-    var inside = OfferedRoles(RoleScope.Organization).Select(o => o.Label).ToList();
+    var appWide = RoleChoice.Offered(RoleScope.App).Select(o => o.Label).ToList();
+    var inside = RoleChoice.Offered(RoleScope.Organization).Select(o => o.Label).ToList();
     Assert.False(appWide.Contains("Company admin"));
     Assert.True(appWide.Contains("Agent"));
     Assert.True(inside.Contains("Company admin"));
-    Assert.Equal(3, OfferedRoles().Count);
+    Assert.Equal(3, RoleChoice.Offered().Count);
   }
 }

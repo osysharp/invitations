@@ -37,8 +37,8 @@ partial entity Invitation {
   }
 
   internal static string RedeemLink(string token, string email, string name, string password, string proof) {
-    var address = NormalisedEmail(email);
-    if (!LooksLikeEmail(address)) { return "That does not look like an email address."; }
+    var address = AccountAddress.Normalised(email);
+    if (!AccountAddress.LooksValid(address)) { return "That does not look like an email address."; }
     // SECURITY-INVARIANT(invitations-join-asks-the-link-before-the-password): anybody may call this door, so a link that
     // admits nobody — made up, spent, withdrawn or lapsed — is refused before the password's rules are asked or its hash
     // is spent. Guarded by tests/accept.test.osy `a_link_that_admits_nobody_is_refused_before_the_password_is_looked_at`.

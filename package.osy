@@ -14,12 +14,12 @@
 // ⚑ THE APP SAYS WHO MAY INVITE:   policy MayInvite => IsAdmin;
 //   …and, if it likes, more (an organisation's own admin inviting into it) as an ordinary grant on `Invitation`.
 package Osysharp.Invitations {
-  version     "3.0.0";
+  version     "3.1.0";
   minPlatform "0.29.4";
   summary     "invite a person by address with their role (and organisation) fixed when it is sent — mailed, reminded, expiring, revocable and resendable as a durable run; answered only by the invited address: a newcomer through a single-use mailed link, an existing account only once fully signed in (its second step included) and with that address proven.";
   model "model/**/*.osy";
   layout "Osysharp.Invitations" members;
-  use Osysharp.Identity@0.10;
+  use Osysharp.Identity@1;
   use Osysharp.UserAccounts@3;
   use Osysharp.Organizations@1;
   use Osysharp.Mail@1;
